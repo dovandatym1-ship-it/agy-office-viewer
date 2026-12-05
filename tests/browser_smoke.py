@@ -26,6 +26,20 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     page.on('dialog',lambda d:d.accept()); f.get_by_role('button',name='Ask selection').click(); f.locator('#status').filter(has_text='Selection sent').wait_for(); assert 'B2' in messages[0]['content'][0]['text']
     page.locator('iframe').evaluate('el=>el.contentWindow.postMessage({jsonrpc:"2.0",method:"ui/notifications/tool-input",params:{arguments:{file:{name:"host.csv",resourceUri:"antigravity-file://test/host.csv"}}}},"*")')
     f.locator('td').filter(has_text='Hanoi').wait_for(); f.get_by_role('button',name='Close host.csv').click(); f.locator('td').filter(has_text='12').wait_for()
+    from test_native import archive
+    from test_rich import png
+    from native_preview import W,A,R
+    raw=archive({'word/document.xml':f'<w:document xmlns:w="{W}" xmlns:a="{A}" xmlns:r="{R}"><w:body><w:p><w:r><w:rPr><w:b/></w:rPr><w:t>Native test phrase</w:t></w:r><w:r><a:blip r:embed="im"/></w:r></w:p></w:body></w:document>','word/_rels/document.xml.rels':f'<Relationships><Relationship Id="im" Type="{R}/image" Target="media/a.png"/></Relationships>','word/media/a.png':png()})
+    f.locator('#picker').set_input_files({'name':'native.docx','mimeType':'application/vnd.openxmlformats-officedocument.wordprocessingml.document','buffer':raw})
+    word=f.locator('.native-doc span').filter(has_text='Native test phrase');word.wait_for()
+    assert word.evaluate('(e)=>getComputedStyle(e).fontWeight')=='700'
+    f.get_by_role('button',name='Load embedded image').click()
+    img=f.locator('.native-doc img');img.wait_for();assert img.evaluate('(e)=>e.src.startsWith("data:image/png;base64,")')
+    f.get_by_role('textbox',name='Find in document').fill('test phrase')
+    f.get_by_role('button',name='Find',exact=True).click()
+    f.locator('#results button').filter(has_text='Native test phrase').click()
+    word.wait_for()
+    f.get_by_role('button',name='Close native.docx').click();f.locator('td').filter(has_text='12').wait_for()
     assert not errors,errors
     browser.close()
 print('Browser smoke: passed (mock host, picker, spreadsheet, Ask selection, native resource, tab close)')

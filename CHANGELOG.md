@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.0-rc.2
+- Explicit spreadsheet styles with index/fallback parity and format-code inspection.
+- Explicit SQLite connection cleanup and native Word browser smoke coverage.
+
 ## 1.0.0-rc.1
 - Direct DOCX inline formatting and lazy raster assets; positioned PPTX pictures.
 - Bounded Office search, aggregate input budget and stdio line limit.

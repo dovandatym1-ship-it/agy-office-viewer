@@ -5,6 +5,7 @@ import xml.etree.ElementTree as ET
 import native_preview as native
 import office_media as media
 import sheet_index as sindex
+import sheet_styles as styles
 
 ROOT = Path(__file__).resolve().parent
 URI = 'ui://agy-office-viewer/viewer.html'
@@ -81,7 +82,10 @@ def sheet_data(path,index,start,count,first,width):
                 except (ValueError,IndexError): val='[invalid shared string]'
             elif c.get('t')=='inlineStr': val=''.join(t.text or '' for t in c.iter('{'+NS['s']+'}t'))
             elif c.get('t')=='b': val='TRUE' if val=='1' else 'FALSE'
-            rows.setdefault(str(r),{})[str(k)]={'value':val[:2000],'formula':(f.text or '')[:2000] if f is not None else None}
+            cell={'value':val[:2000],'formula':(f.text or '')[:2000] if f is not None else None}
+            sid=styles.style_id(c.get('s'))
+            if sid is not None:cell['style']=sid
+            rows.setdefault(str(r),{})[str(k)]=cell
         merges=[m.get('ref') for m in root.findall('s:mergeCells/s:mergeCell',NS)][:500]
         return {'rows':rows,'maxRow':maxrow,'maxCol':maxcol,'merges':merges}
 
@@ -103,7 +107,7 @@ def build_sheet_index(path,index,target):
                     except (ValueError,IndexError): val='[invalid shared string]'
                 elif c.get('t')=='inlineStr': val=''.join(t.text or '' for t in c.iter('{'+NS['s']+'}t'))
                 elif c.get('t')=='b': val='TRUE' if val=='1' else 'FALSE'
-                yield (*pos,val[:2000],(f.text or '')[:2000] if f is not None else None)
+                yield (*pos,val[:2000],(f.text or '')[:2000] if f is not None else None,styles.style_id(c.get('s')))
         return sindex.create(target,cells(),merges,require)
 
 def csv_data(path,start,count,first,width):
@@ -283,6 +287,11 @@ class Store:
                 result=sheet_data(d['path'],index,start,count,first,width)
         else:
             result=csv_data(d['path'],start,count,first,width)
+        if d['ext']=='.xlsx':
+            if 'styles' not in d:
+                with safe_zip(d['path']) as z:d['styles']=styles.parse(z,xml)
+            used={str(c['style']) for row in result['rows'].values() for c in row.values() if 'style' in c}
+            result['styles']={k:d['styles'][k] for k in used if k in d['styles']}
         require(len(json.dumps(result,ensure_ascii=True))<700000,'Range too large; reduce columns or rows')
         d['sheet_cache_key']=cache_key; d['sheet_cache']=result; return result
     def text(self,key):
@@ -310,7 +319,7 @@ def call(store,name,args):
 
 def dispatch(store,method,params):
     if method=='initialize':
-        version=params.get('protocolVersion','2025-11-25'); return {'protocolVersion':version if version in ['2024-11-05','2025-03-26','2025-06-18','2025-11-25'] else '2025-11-25','capabilities':{'tools':{},'resources':{}},'serverInfo':{'name':'agy-office-viewer','version':'1.0.0-rc.1'}}
+        version=params.get('protocolVersion','2025-11-25'); return {'protocolVersion':version if version in ['2024-11-05','2025-03-26','2025-06-18','2025-11-25'] else '2025-11-25','capabilities':{'tools':{},'resources':{}},'serverInfo':{'name':'agy-office-viewer','version':'1.0.0-rc.2'}}
     if method=='ping': return {}
     if method=='tools/list': return {'tools':TOOLS}
     if method=='resources/list': return {'resources':[{'uri':URI,'name':'Office Viewer','mimeType':'text/html;profile=mcp-app'}]}

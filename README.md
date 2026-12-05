@@ -1,4 +1,4 @@
-# AGY Office Viewer · v0.3.0
+# AGY Office Viewer · 1.0.0-rc.2
 
 Independent, read-only document viewer for Google Antigravity App 2.34+. It uses the documented MCP Apps `file`, `aux_pane`, and `global` entrypoints, not a BYOM modification. No HTTP listener, no remote rendering, no API keys, and no arbitrary file-path reads. Core runtime is Python standard library only. LibreOffice and Poppler are optional page-layout engines. The UI is self-contained HTML.
 
@@ -81,3 +81,5 @@ XLSX builds one disposable SQLite index per open workbook (active sheet only). N
 ## 1.0.0-rc.1 rich preview
 
 DOCX supports explicit inline bold, italic, underline, strike, RGB color and point sizes. DOCX/PPTX support package-local PNG/JPEG images on demand (384 KiB file limit, 12 megapixels); external relationships, SVG/OLE and larger images are omitted. PPTX picture positions are approximate; crop, rotation and masters remain unsupported. Word images appear after their paragraph, not at exact run anchors. Office search returns bounded results (40 per batch; eight slides per batch). Session input budget is 200 MiB, eight tabs. PDF still uses optional Poppler; legacy formats and fidelity mode use optional LibreOffice. Stable release requires real-host validation; see RELEASE-GATE.md.
+
+RC2 adds explicit XLSX font/fill/alignment styles and format-code inspection (raw cached numbers are not recalculated or reformatted). Indexed and fallback readers preserve the same style IDs. Browser smoke now exercises native Word formatting, image loading and search.
