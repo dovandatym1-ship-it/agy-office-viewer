@@ -21,4 +21,4 @@ RC2: xem trực tiếp chữ đậm/nghiêng/màu/cỡ chữ DOCX, ảnh PNG/JPE
 RC3: Agent edit plan gửi vùng chọn để lập kế hoạch chỉnh sửa, chưa ghi file. Replace text thử nghiệm thay một text run duy nhất trong DOCX/PPTX đã mở từ host có quyền ghi. Kiểm tra SHA-256 trước/sau lưu; không có CAS nguyên tử nên cần sao lưu và tránh chỉnh đồng thời. Chưa nghiệm thu Antigravity thật.
 
 ## Slide Studio (tùy chọn)
-Tạo PPTX editable từ JSON, 12 layout, 5 theme, chart/table native và speaker notes. Cài riêng Node.js/PptxGenJS, không ảnh hưởng viewer. Xem `slides/README.md` và skill `slide-studio`. Chưa tích hợp visual editor hay template import.
+Tạo PPTX editable từ JSON, 13 layout, 5 theme, chart/table native và speaker notes. Cài riêng Node.js/PptxGenJS, không ảnh hưởng viewer. Xem `slides/README.md` và skill `slide-studio`. Chưa tích hợp visual editor hay template import.

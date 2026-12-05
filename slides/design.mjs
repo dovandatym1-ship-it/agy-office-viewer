@@ -7,7 +7,7 @@ export const THEMES={
   minimal:{bg:'FFFFFF',ink:'20242A',muted:'545A63',accent:'374C72',soft:'EDEFF3',paper:'F8F9FB',dark:'20242A',palette:['374C72','61928C','C47F61','826D9F']},
   forest:{bg:'F4F7F3',ink:'19352A',muted:'526C5E',accent:'267153',soft:'DFEDE3',paper:'FFFFFF',dark:'19352A',palette:['267153','709A59','C28B47','577E9C']}
 };
-const types=['cover','section','statement','bullets','compare','metrics','timeline','process','chart','table','image','closing'];
+const types=['cover','section','statement','bullets','compare','metrics','timeline','process','chart','table','image','closing','canvas'];
 export const layouts=Object.freeze(types);
 const check=(ok,msg)=>{if(!ok)throw Error(msg)};
 const object=(v,label)=>check(v&&typeof v==='object'&&!Array.isArray(v),label+' must be an object');
@@ -16,6 +16,37 @@ const str=(v,max,label)=>{check(typeof v==='string'&&v.trim().length>0&&[...v].l
 const arr=(v,min,max,label)=>{check(Array.isArray(v)&&v.length>=min&&v.length<=max,label+' requires '+min+'–'+max+' items');return v};
 const textList=(v,min,max,chars,label)=>arr(v,min,max,label).forEach((x,i)=>str(x,chars,label+' '+(i+1)));
 const cards=(v,min,max,label,valueKey='label')=>arr(v,min,max,label).forEach((x,i)=>{allowed(x,[valueKey,'detail'],label+' '+i);str(x[valueKey],valueKey==='value'?18:36,label+' '+valueKey);str(x.detail,85,label+' detail')});
+const tokens=['bg','ink','muted','accent','soft','paper','dark'];
+function validateCanvas(elements,label){
+  const checked=[];
+  for(const [i,e] of arr(elements,1,30,label+' elements').entries()){
+    const name=label+' element '+(i+1);object(e,name);
+    check(['text','rect','ellipse','image'].includes(e.kind),name+' invalid kind');
+    const base=['kind','x','y','w','h'];
+    allowed(e,[...base,...(e.kind==='text'?['text','size','color','bold','align']:e.kind==='image'?['asset']:['fill','background'])],name);
+    bounds(e.x,e.y,e.w,e.h);
+    check(e.x>=.79&&e.y>=2.08&&e.x+e.w<=12.54+.001&&e.y+e.h<=6.65+.001,name+' outside safe content area');
+    if(e.kind==='text'){
+      str(e.text,280,name+' text');check(Number.isFinite(e.size)&&e.size>=14&&e.size<=48,name+' font size 14–48');
+      check(tokens.includes(e.color||'ink'),name+' unknown color token');
+      if(e.bold!==undefined)check(typeof e.bold==='boolean',name+' invalid bold');
+      if(e.align!==undefined)check(['left','center','right'].includes(e.align),name+' invalid alignment');
+      check(textFits(e.text,e.w,e.h,e.size),name+' text does not fit');
+    }else if(e.kind==='image')str(e.asset,180,name+' image');
+    else{
+      check(tokens.includes(e.fill||'soft'),name+' unknown fill token');
+      if(e.background!==undefined)check(typeof e.background==='boolean',name+' invalid background flag');
+      check(!e.background||e.kind==='rect',name+' only rectangles can be background panels');
+    }
+    checked.push(e);
+  }
+  const intersection=(a,b)=>Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x)>.01&&Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y)>.01;
+  const contains=(a,b)=>a.x<=b.x+.001&&a.y<=b.y+.001&&a.x+a.w>=b.x+b.w-.001&&a.y+a.h>=b.y+b.h-.001;
+  for(let i=0;i<checked.length;i++)for(let j=i+1;j<checked.length;j++){
+    const a=checked[i],b=checked[j];
+    if(intersection(a,b))check((a.background&&!b.background&&contains(a,b))||(b.background&&!a.background&&contains(b,a)),label+' unintended overlap: elements '+(i+1)+' and '+(j+1));
+  }
+}
 export function validate(spec){
   allowed(spec,['version','title','subtitle','theme','font','slides'],'deck');
   check(spec.version===1,'Unsupported deck schema version');str(spec.title,85,'deck title');
@@ -25,7 +56,7 @@ export function validate(spec){
   arr(spec.slides,1,60,'slides').forEach((s,i)=>{
     const p='slide '+(i+1);object(s,p);check(types.includes(s.type),p+': unknown type');
     const common=['type','title','subtitle','notes','sources'];
-    const extra={cover:[],section:[],statement:['statement','detail'],bullets:['items'],compare:['left','right'],metrics:['items'],timeline:['items'],process:['items'],chart:['chart'],table:['headers','rows'],image:['asset','caption','detail'],closing:['items']}[s.type];
+    const extra={cover:[],section:[],statement:['statement','detail'],bullets:['items'],compare:['left','right'],metrics:['items'],timeline:['items'],process:['items'],chart:['chart'],table:['headers','rows'],image:['asset','caption','detail'],closing:['items'],canvas:['elements']}[s.type];
     allowed(s,[...common,...extra],p);str(s.title,s.type==='cover'?85:75,p+' title');
     if(s.subtitle!==undefined)str(s.subtitle,105,p+' subtitle');
     if(s.notes!==undefined)check(typeof s.notes==='string'&&s.notes.length<=4000&&!/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/u.test(s.notes),p+' notes invalid');
@@ -46,6 +77,7 @@ export function validate(spec){
       }
       case 'table':textList(s.headers,2,5,28,p+' headers');arr(s.rows,1,6,p+' rows').forEach((row,j)=>{arr(row,s.headers.length,s.headers.length,p+' row '+j).forEach(v=>str(v,38,p+' cell'))});break;
       case 'image':str(s.asset,180,p+' asset');str(s.caption,85,p+' caption');str(s.detail,145,p+' detail');break;
+      case 'canvas':validateCanvas(s.elements,p);break;
     }
   });
   return spec;
@@ -118,7 +150,15 @@ export function compile(spec){
       add('chart',.79,2.12,8.54,4.58,{chart:s.chart});
       box(9.55,2.15,2.98,4.48,theme.soft);txt('KEY INSIGHT',9.78,2.40,2.52,.34,12,theme.accent,{bold:true});txt(s.chart.insight,9.78,2.94,2.50,3.25,19,theme.ink,{bold:true});
     }else if(s.type==='table'){
+      for(const row of [s.headers,...s.rows])for(const value of row)check(textFits(value,11.75/s.headers.length-.16,.44,15),'Slide '+(i+1)+' table cell may overflow; shorten or split');
       add('table',.79,2.18,11.75,.58*(s.rows.length+1),{headers:s.headers,rows:s.rows});
+    }else if(s.type==='canvas'){
+      const ordered=[...s.elements.filter(e=>e.background),...s.elements.filter(e=>!e.background)];
+      for(const e of ordered){
+        if(e.kind==='text')txt(e.text,e.x,e.y,e.w,e.h,e.size,theme[e.color||'ink'],{bold:e.bold,align:e.align});
+        else if(e.kind==='image')add('image',e.x,e.y,e.w,e.h,{asset:e.asset});
+        else add(e.kind,e.x,e.y,e.w,e.h,{fill:theme[e.fill||'soft']});
+      }
     }else if(s.type==='image'){
       add('image',.79,2.12,7.65,4.38,{asset:s.asset});
       txt(s.caption,.79,6.56,7.65,.30,12,theme.muted);txt(s.detail,8.73,2.42,3.80,3.94,23,theme.ink,{bold:true});

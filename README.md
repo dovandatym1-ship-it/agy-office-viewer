@@ -91,4 +91,4 @@ Agent edit plan sends the selected excerpt, filename, location, request and revi
 RC3 also includes a secure-context simulated host test for successful direct edit, stale source rejection and agent-plan consent. This test is not certification on Antigravity.
 
 ## Optional Slide Studio
-Generate editable PPTX with 12 structured layouts, five themes, native charts/tables and source notes. Install Node dependencies only for generation. See [slides/README.md](slides/README.md) and the `slide-studio` agent skill. This module is experimental pending its own CI.
+Generate editable PPTX with 13 structured layouts, five themes, native charts/tables and source notes. Install Node dependencies only for generation. See [slides/README.md](slides/README.md) and the `slide-studio` agent skill. This module is experimental pending its own CI.

@@ -38,3 +38,6 @@ Original implementation; no third-party skill source copied.
 - html-to-pptx: https://github.com/Ajarchua/html-to-pptx — future HTML-to-native mapping inspiration; not integrated.
 
 Future: approved reference-deck/template ingestion, browser canvas authoring, native diagram/flowchart compiler, source-data binding, local asset library, visual regression and overflow repair loop, SVG-to-native conversion, slide ID-based patch plans. These are roadmap, not current functionality.
+
+### Free canvas and reference inspection
+A 13th layout `canvas` supports 1–30 custom native text, rect, ellipse and image objects inside x=0.79..12.54, y=2.08..6.65 inches. Specify x,y,w,h for every object. Text: `text,size` (14–48 pt), optional `color,bold,align`; shapes: optional `fill,background`; image: `asset`. Color tokens: bg, ink, muted, accent, soft, paper, dark. Only background rectangles may intentionally contain other elements; other overlaps fail preflight. Background panels draw first. For reference deck analysis run `python3 slides/inspect_reference.py reference.pptx`; it reports explicit geometry, color/font frequencies and text excerpts, not full theme reconstruction. Actual render review remains required.

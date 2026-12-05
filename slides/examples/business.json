@@ -167,6 +167,60 @@
       ]
     },
     {
+      "type": "canvas",
+      "title": "Kiến trúc triển khai",
+      "elements": [
+        {
+          "kind": "rect",
+          "x": 0.8,
+          "y": 2.2,
+          "w": 5.5,
+          "h": 3.9,
+          "fill": "soft",
+          "background": true
+        },
+        {
+          "kind": "text",
+          "x": 1.1,
+          "y": 2.55,
+          "w": 4.9,
+          "h": 1.25,
+          "text": "Dữ liệu thống nhất",
+          "size": 29,
+          "bold": true
+        },
+        {
+          "kind": "text",
+          "x": 1.1,
+          "y": 4,
+          "w": 4.9,
+          "h": 1.35,
+          "text": "Chuẩn hóa nguồn dữ liệu và quy trình cập nhật.",
+          "size": 20,
+          "color": "muted"
+        },
+        {
+          "kind": "text",
+          "x": 6.8,
+          "y": 2.65,
+          "w": 5.4,
+          "h": 1.25,
+          "text": "Ứng dụng nghiệp vụ",
+          "size": 29,
+          "bold": true
+        },
+        {
+          "kind": "text",
+          "x": 6.8,
+          "y": 4,
+          "w": 5.4,
+          "h": 1.35,
+          "text": "Phân quyền, theo dõi và báo cáo theo vai trò.",
+          "size": 20
+        }
+      ]
+    },
+    {
       "type": "closing",
       "title": "Bước tiếp theo",
       "items": [

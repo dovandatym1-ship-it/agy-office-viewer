@@ -27,7 +27,7 @@ export async function generate(spec,root,output){
     const slide=pptx.addSlide();slide.background={color:page.bg};
     for(const o of page.objects){
       const g={x:o.x,y:o.y,w:o.w,h:o.h};
-      if(o.kind==='rect')slide.addShape(pptx.ShapeType.rect,{...g,fill:{color:o.fill},line:{color:o.fill,transparency:100}});
+      if(o.kind==='rect'||o.kind==='ellipse')slide.addShape(pptx.ShapeType[o.kind],{...g,fill:{color:o.fill},line:{color:o.fill,transparency:100}});
       else if(o.kind==='text')slide.addText(o.value,{...g,fontFace:o.font,fontSize:o.size,color:o.color,bold:!!o.bold,align:o.align||'left',valign:'mid',margin:0,breakLine:false});
       else if(o.kind==='chart'){
         const c=o.chart;slide.addChart(pptx.ChartType[c.kind],c.series.map(s=>({name:s.name,labels:c.labels,values:s.values})),{
