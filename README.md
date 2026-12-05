@@ -1,4 +1,4 @@
-# AGY Office Viewer · v0.2.0
+# AGY Office Viewer · v0.3.0
 
 Independent, read-only document viewer for Google Antigravity App 2.34+. It uses the documented MCP Apps `file`, `aux_pane`, and `global` entrypoints, not a BYOM modification. No HTTP listener, no remote rendering, no API keys, and no arbitrary file-path reads. Core runtime is Python standard library only. LibreOffice and Poppler are optional page-layout engines. The UI is self-contained HTML.
 
@@ -70,6 +70,10 @@ Core tests use standard library only; optional renderer integration tests requir
 
 This project is independent, not endorsed by Google or Microsoft. AGY-BYOM is an architectural reference only; no BYOM source code is bundled.
 
-## v0.2.0 quick preview
+## v0.3.0 quick preview
 
 DOCX and PPTX read OOXML directly; no conversion, network, JS libraries or external executable for quick mode. This is semantic preview, not pixel-accurate rendering: images, charts, headers/footers, advanced styling and animations are not reproduced. Individual text/cell values are clipped to bounded lengths. Large XML, complex tables or excessive text can require optional page layout. PPTX uses presentation relationships for slide order. Quick previews and the last requested sheet range/page are cached per open document; picker uploads use bounded slices. PDF viewer in this plugin still requires Poppler; the host's native PDF viewer is unaffected. Legacy Office/OpenDocument page layout still needs both engines. Caches are released on close/expiry. No runtime benchmark or real Antigravity acceptance claimed for this release candidate.
+
+## Indexed spreadsheets and approximate slides
+
+XLSX builds one disposable SQLite index per open workbook (active sheet only). New cell ranges query the index rather than reparse the XML. Index creation is bounded to 250,000 cells and 24 MiB UTF-8 content; larger sheets fall back to the original bounded window parser. Cold indexing can be slower than a single window; the gain targets repeated navigation. Indexes are deleted when switching sheets or closing documents. PowerPoint additionally previews explicit shape transforms, basic fills and text on a proportional slide canvas. Master/inherited geometry, groups, pictures, charts, rotation, gradients and advanced styling are not rendered; use optional page layout for fidelity. No benchmark or real-host certification yet.

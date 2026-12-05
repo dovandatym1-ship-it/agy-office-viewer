@@ -94,3 +94,51 @@ def window(blocks,start,require):
     require(type(start) is int and 0<=start<=len(blocks),'Invalid block offset')
     end=min(len(blocks),start+WINDOW)
     return {'blocks':blocks[start:end],'total':len(blocks),'next':end if end<len(blocks) else None}
+
+
+def slide_scene(z,path,read_xml,require):
+    """Approximate only explicit slide transforms; missing/master/group layout is not invented."""
+    pres=bounded_xml(z,'ppt/presentation.xml',read_xml,require)
+    size=pres.find(tag(P,'sldSz'))
+    if size is None: return None
+    def num(value,default=0):
+        try: return int(value)
+        except (ValueError,TypeError): return default
+    width=num(size.get('cx')); height=num(size.get('cy'))
+    if not (100000<=width<=100000000 and 100000<=height<=100000000): return None
+    root=bounded_xml(z,path,read_xml,require)
+    tree=root.find('./'+tag(P,'cSld')+'/'+tag(P,'spTree'))
+    if tree is None:return None
+    items=[]; omitted=0; budget=0
+    for shape in tree:
+        if shape.tag in (tag(P,'nvGrpSpPr'),tag(P,'grpSpPr')): continue
+        if shape.tag!=tag(P,'sp'):
+            omitted+=1; continue
+        props=shape.find(tag(P,'spPr')); body=shape.find(tag(P,'txBody'))
+        if props is None: omitted+=1; continue
+        xfrm=props.find(tag(A,'xfrm'))
+        if xfrm is None: omitted+=1; continue
+        off=xfrm.find(tag(A,'off')); ext=xfrm.find(tag(A,'ext'))
+        if off is None or ext is None: omitted+=1; continue
+        x,y,cx,cy=[num(el.get(k)) for el,k in [(off,'x'),(off,'y'),(ext,'cx'),(ext,'cy')]]
+        if not (0<cx<=width*3 and 0<cy<=height*3 and abs(x)<=width*3 and abs(y)<=height*3):
+            omitted+=1; continue
+        if xfrm.get('rot','0')!='0' or xfrm.get('flipH') in ('1','true') or xfrm.get('flipV') in ('1','true'):
+            omitted+=1;continue
+        geometry=props.find(tag(A,'prstGeom'))
+        if props.find(tag(A,'custGeom')) is not None or (geometry is not None and geometry.get('prst') not in ('rect','roundRect','ellipse')):
+            omitted+=1;continue
+        def rgb(node,default=None):
+            if node is None:return default
+            c=node.find('./'+tag(A,'solidFill')+'/'+tag(A,'srgbClr'))
+            v=c.get('val','') if c is not None else ''
+            return '#'+v if len(v)==6 and all(k in '0123456789abcdefABCDEF' for k in v) else default
+        text='\n'.join(words(p,A,1200) for p in body.findall(tag(A,'p')))[:2400] if body is not None else ''
+        budget+=len(text.encode('utf-8'))
+        if len(items)>=120 or budget>48000: omitted+=1;continue
+        font=18; color='#172033'
+        run=next(body.iter(tag(A,'rPr')),None) if body is not None else None
+        if run is not None:
+            font=max(6,min(96,num(run.get('sz'),1800)/100));color=rgb(run,color)
+        items.append({'x':x/width,'y':y/height,'w':cx/width,'h':cy/height,'text':text,'font':font,'color':color,'fill':rgb(props,'transparent'),'stroke':rgb(props.find(tag(A,'ln')),'transparent'),'geometry':geometry.get('prst') if geometry is not None else 'rect'})
+    return {'aspect':width/height,'width':width,'items':items,'omitted':omitted} if items else None

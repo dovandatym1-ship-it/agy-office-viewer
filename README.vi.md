@@ -1,4 +1,4 @@
-# AGY Office Viewer v0.2.0
+# AGY Office Viewer v0.3.0
 
 Plugin đọc tài liệu Office cục bộ cho Antigravity App 2.34 trở lên, độc lập BYOM. Cài trên Mac (LibreOffice/Poppler tùy chọn cho chế độ bố cục trang):
 
@@ -10,6 +10,8 @@ bash scripts/install-mac.sh
 
 Mở Office Viewer trong Plugins hoặc gọi `/office-viewer`. Bấm Open files hoặc mở file Office trong cây workspace. DOCX/PPTX mở nhanh nội dung text/bảng trực tiếp từ OOXML; khi cần bố cục trang chọn Page layout và dùng LibreOffice/Poppler; Excel có tab sheet, xem giá trị/formula đã lưu, di chuyển ô, lọc vùng đang hiển thị, chọn nhiều ô bằng Ctrl/Cmd. PDF có tìm kiếm, zoom, điều hướng trang. Không ghi vào file gốc. Chỉ chọn Ask selection nếu muốn gửi nội dung cho AI. File tab do Antigravity cấp tối đa 10 MiB, chọn local tối đa 50 MiB nếu host cho phép. PDF mặc định của host không bị thay thế.
 
-**Giới hạn:** Đây là bản preview chức năng v0.2.0, chưa nghiệm thu trên Antigravity thật hoặc Mac của người dùng. Không có chỉnh sửa, so sánh phiên bản, OCR, tự động refresh hay toàn bộ định dạng Excel. LibreOffice cần font phù hợp và có thể render khác MS Office. Các bộ render không được sandbox bởi plugin; chỉ mở file đáng tin, cập nhật bộ render và dùng giới hạn mạng của hệ điều hành khi cần. Đọc README.md và TESTING.md để biết đầy đủ phạm vi.
+**Giới hạn:** Đây là bản preview chức năng v0.3.0, chưa nghiệm thu trên Antigravity thật hoặc Mac của người dùng. Không có chỉnh sửa, so sánh phiên bản, OCR, tự động refresh hay toàn bộ định dạng Excel. LibreOffice cần font phù hợp và có thể render khác MS Office. Các bộ render không được sandbox bởi plugin; chỉ mở file đáng tin, cập nhật bộ render và dùng giới hạn mạng của hệ điều hành khi cần. Đọc README.md và TESTING.md để biết đầy đủ phạm vi.
 
 Bản 0.2.0: chỉ cần Python cho xem nhanh DOCX/PPTX/XLSX/CSV/TXT; PDF riêng vẫn cần Poppler. Xem nhanh không giữ đầy đủ ảnh, biểu đồ, định dạng hay bố cục slide. Cache phạm vi/trang gần nhất và upload theo từng phần. Chưa benchmark hay nghiệm thu trên Antigravity thật.
+
+Bản 0.3.0: XLSX lập chỉ mục SQLite cục bộ cho sheet đang xem, giới hạn 250.000 ô/24 MiB nội dung, vượt giới hạn quay về parser cũ. PPTX dựng canvas theo tọa độ shape trực tiếp, chưa hỗ trợ master, nhóm, ảnh, biểu đồ, xoay và style nâng cao; giữ chế độ PDF khi cần fidelity. Chưa đo tốc độ trên Mac.

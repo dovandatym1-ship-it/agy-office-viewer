@@ -1,1 +1,1 @@
-v0.2.0 candidate: new tests added; results pending execution. Historical v0.1.0 results are available in the previous commit.
+v0.3.0 candidate: CI pending. v0.2.0 core and render jobs passed (run 47527491825).

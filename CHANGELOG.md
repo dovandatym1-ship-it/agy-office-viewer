@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0 (candidate)
+- Sparse active-sheet SQLite index with bounded input and large-sheet fallback.
+- Approximate PPTX slide canvas using explicit OOXML geometry, text and RGB colors.
+- Added indexing and geometry regression tests; real-host acceptance pending.
+
 ## 0.2.0 (candidate)
 - Direct bounded OOXML semantic preview for DOCX and PPTX; text, headings, tables and slide navigation.
 - Optional LibreOffice/Poppler page layout; no mandatory external engines for core installation.

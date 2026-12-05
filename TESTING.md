@@ -26,3 +26,8 @@ Install `playwright` in your development environment and Chromium (`playwright i
 - Open DOCX/PPTX with no LibreOffice or Poppler. Verify headings, tables, slide order, text selection and chunk navigation.
 - Test malformed relationships, oversized XML and document limits; ensure optional layout remains accessible after quick-preview errors.
 - Compare cold/warm open, repeated sheet window and PDF page, memory on eight tabs, and native-host file picker behavior. Record actual timing and RSS on macOS; no speed target is certified yet.
+
+## v0.3.0 additions
+- Verify repeated distinct worksheet windows use one index, switching sheets deletes previous index, large-sheet fallback remains correct.
+- Compare actual slide geometry with explicit shape coordinates; check omitted objects and fallback layout.
+- Measure cold build versus warm range queries; no measured performance claim until benchmarks run.

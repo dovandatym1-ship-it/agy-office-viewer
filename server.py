@@ -3,6 +3,7 @@ import base64, csv, io, json, os, re, secrets, shutil, subprocess, sys, tempfile
 from pathlib import Path, PurePosixPath
 import xml.etree.ElementTree as ET
 import native_preview as native
+import sheet_index as sindex
 
 ROOT = Path(__file__).resolve().parent
 URI = 'ui://agy-office-viewer/viewer.html'
@@ -81,6 +82,27 @@ def sheet_data(path,index,start,count,first,width):
             rows.setdefault(str(r),{})[str(k)]={'value':val[:2000],'formula':(f.text or '')[:2000] if f is not None else None}
         merges=[m.get('ref') for m in root.findall('s:mergeCells/s:mergeCell',NS)][:500]
         return {'rows':rows,'maxRow':maxrow,'maxCol':maxcol,'merges':merges}
+
+def build_sheet_index(path,index,target):
+    sheets=sheet_book(path); integer(index,0,len(sheets)-1)
+    with safe_zip(path) as z:
+        strings=[]
+        if 'xl/sharedStrings.xml' in z.namelist():
+            strings=[''.join(t.text or '' for t in si.iter('{'+NS['s']+'}t')) for si in xml(z,'xl/sharedStrings.xml')]
+        root=xml(z,sheets[index]['target'])
+        merges=[m.get('ref') for m in root.findall('s:mergeCells/s:mergeCell',NS)][:500]
+        def cells():
+            for c in root.iter('{'+NS['s']+'}c'):
+                pos=colnum(c.get('r'))
+                if not pos: continue
+                v=c.find('s:v',NS); f=c.find('s:f',NS); val=v.text or '' if v is not None else ''
+                if c.get('t')=='s':
+                    try: val=strings[int(val)] if int(val)>=0 else ''
+                    except (ValueError,IndexError): val='[invalid shared string]'
+                elif c.get('t')=='inlineStr': val=''.join(t.text or '' for t in c.iter('{'+NS['s']+'}t'))
+                elif c.get('t')=='b': val='TRUE' if val=='1' else 'FALSE'
+                yield (*pos,val[:2000],(f.text or '')[:2000] if f is not None else None)
+        return sindex.create(target,cells(),merges,require)
 
 def csv_data(path,start,count,first,width):
     rows={}; maxrow=0; maxcol=0
@@ -166,7 +188,14 @@ class Store:
                     blocks=native.slide_blocks(z,d['slide_paths'][index],xml,require)
                     d['native_blocks']=blocks; d['native_index']=index
                 else: blocks=d['native_blocks']
-        return {**native.window(blocks,start,require),'sections':total,'index':index}
+        result={**native.window(blocks,start,require),'sections':total,'index':index}
+        if d['ext']=='.pptx':
+            if d.get('scene_index')!=index:
+                with safe_zip(d['path']) as z:
+                    d['scene']=native.slide_scene(z,d['slide_paths'][index],xml,require)
+                d['scene_index']=index
+            result['scene']=d['scene']
+        return result
     def pdf(self,key,convert=False):
         d=self.get(key); p=d['path']; ext=d['ext']
         require(ext not in ['.csv','.txt','.md'],'No page renderer for this format')
@@ -205,7 +234,21 @@ class Store:
         require(d['ext'] in ['.xlsx','.csv'],'Not a spreadsheet')
         cache_key=(index,start,count,first,width)
         if d.get('sheet_cache_key')==cache_key: return d['sheet_cache']
-        result=sheet_data(d['path'],index,start,count,first,width) if d['ext']=='.xlsx' else csv_data(d['path'],start,count,first,width)
+        if d['ext']=='.xlsx':
+            target=d['dir']/'sheet-index.sqlite'
+            if d.get('indexed_sheet')!=index and d.get('unindexed_sheet')!=index:
+                d.pop('indexed_sheet',None); d.pop('unindexed_sheet',None)
+                target.unlink(missing_ok=True)
+                try:
+                    build_sheet_index(d['path'],index,target); d['indexed_sheet']=index
+                except sindex.IndexTooLarge:
+                    d['unindexed_sheet']=index
+            if d.get('indexed_sheet')==index:
+                result=sindex.read(target,start,count,first,width)
+            else:
+                result=sheet_data(d['path'],index,start,count,first,width)
+        else:
+            result=csv_data(d['path'],start,count,first,width)
         require(len(json.dumps(result,ensure_ascii=True))<700000,'Range too large; reduce columns or rows')
         d['sheet_cache_key']=cache_key; d['sheet_cache']=result; return result
     def text(self,key):
@@ -233,7 +276,7 @@ def call(store,name,args):
 
 def dispatch(store,method,params):
     if method=='initialize':
-        version=params.get('protocolVersion','2025-11-25'); return {'protocolVersion':version if version in ['2024-11-05','2025-03-26','2025-06-18','2025-11-25'] else '2025-11-25','capabilities':{'tools':{},'resources':{}},'serverInfo':{'name':'agy-office-viewer','version':'0.2.0'}}
+        version=params.get('protocolVersion','2025-11-25'); return {'protocolVersion':version if version in ['2024-11-05','2025-03-26','2025-06-18','2025-11-25'] else '2025-11-25','capabilities':{'tools':{},'resources':{}},'serverInfo':{'name':'agy-office-viewer','version':'0.3.0'}}
     if method=='ping': return {}
     if method=='tools/list': return {'tools':TOOLS}
     if method=='resources/list': return {'resources':[{'uri':URI,'name':'Office Viewer','mimeType':'text/html;profile=mcp-app'}]}
