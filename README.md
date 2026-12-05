@@ -1,4 +1,4 @@
-# AGY Office Viewer · 1.0.0-rc.2
+# AGY Office Viewer · 1.0.0-rc.3
 
 Independent, read-only document viewer for Google Antigravity App 2.34+. It uses the documented MCP Apps `file`, `aux_pane`, and `global` entrypoints, not a BYOM modification. No HTTP listener, no remote rendering, no API keys, and no arbitrary file-path reads. Core runtime is Python standard library only. LibreOffice and Poppler are optional page-layout engines. The UI is self-contained HTML.
 
@@ -83,3 +83,7 @@ XLSX builds one disposable SQLite index per open workbook (active sheet only). N
 DOCX supports explicit inline bold, italic, underline, strike, RGB color and point sizes. DOCX/PPTX support package-local PNG/JPEG images on demand (384 KiB file limit, 12 megapixels); external relationships, SVG/OLE and larger images are omitted. PPTX picture positions are approximate; crop, rotation and masters remain unsupported. Word images appear after their paragraph, not at exact run anchors. Office search returns bounded results (40 per batch; eight slides per batch). Session input budget is 200 MiB, eight tabs. PDF still uses optional Poppler; legacy formats and fidelity mode use optional LibreOffice. Stable release requires real-host validation; see RELEASE-GATE.md.
 
 RC2 adds explicit XLSX font/fill/alignment styles and format-code inspection (raw cached numbers are not recalculated or reformatted). Indexed and fallback readers preserve the same style IDs. Browser smoke now exercises native Word formatting, image loading and search.
+
+## Experimental editing (RC3)
+
+Agent edit plan sends the selected excerpt, filename, location, request and revision to the conversation after consent, requesting a plan only. No automatic agent file writes. Direct Replace text is available only for host-selected DOCX/PPTX files with advertised host write permission and Web Crypto. It replaces one unique complete text run, preserves untouched XML bytes and package member content, stages a candidate, confirms with the user, re-reads source revision, writes through the host's opaque resource URI and re-reads to verify. No raw filesystem path is exposed. The host API provides no atomic compare-and-swap; a concurrent change between check and write can still be overwritten. Back up before use. No editing of local picker copies, signed/macro packages, formulas, tables as structures, multiple runs, layout or large files; complex edits require agent workflow. Actual host write has not been tested. See EDITING-ROADMAP.md.

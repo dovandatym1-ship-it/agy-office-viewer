@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.0-rc.3
+- Agent edit-plan action with explicit consent and no automatic writes.
+- Experimental host write for unique complete DOCX/PPTX text runs, staged candidate and revision/readback checks.
+- Fail closed on unsupported package/text/permissions. No atomic compare-and-swap guarantee.
+
 ## 1.0.0-rc.2
 - Explicit spreadsheet styles with index/fallback parity and format-code inspection.
 - Explicit SQLite connection cleanup and native Word browser smoke coverage.

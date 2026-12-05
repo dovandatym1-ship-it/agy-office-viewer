@@ -12,3 +12,9 @@ Scope: read-only Office viewer extension, not Office editor.
 - [ ] Publish stable tag/release only after acceptance.
 
 Advanced Office fidelity, PDF without Poppler, editing and background refresh are not certified features.
+
+## Editing gate (experimental)
+- [ ] Real host permission detection and successful write/readback on disposable DOCX/PPTX.
+- [ ] Concurrent change, cancellation, denied write, unsupported format and failed readback tests.
+- [ ] Open edited package in MS Office/LibreOffice and compare unrelated parts; make backup before use.
+- [ ] Confirm agent planning request never writes until separate approval.

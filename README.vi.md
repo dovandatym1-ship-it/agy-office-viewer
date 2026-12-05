@@ -1,4 +1,4 @@
-# AGY Office Viewer 1.0.0-rc.2
+# AGY Office Viewer 1.0.0-rc.3
 
 Plugin đọc tài liệu Office cục bộ cho Antigravity App 2.34 trở lên, độc lập BYOM. Cài trên Mac (LibreOffice/Poppler tùy chọn cho chế độ bố cục trang):
 
@@ -17,3 +17,5 @@ Bản 0.2.0: chỉ cần Python cho xem nhanh DOCX/PPTX/XLSX/CSV/TXT; PDF riêng
 Bản 0.3.0: XLSX lập chỉ mục SQLite cục bộ cho sheet đang xem, giới hạn 250.000 ô/24 MiB nội dung, vượt giới hạn quay về parser cũ. PPTX dựng canvas theo tọa độ shape trực tiếp, chưa hỗ trợ master, nhóm, ảnh, biểu đồ, xoay và style nâng cao; giữ chế độ PDF khi cần fidelity. Chưa đo tốc độ trên Mac.
 
 RC2: xem trực tiếp chữ đậm/nghiêng/màu/cỡ chữ DOCX, ảnh PNG/JPEG nội bộ theo yêu cầu trong Word/PPT, tìm kiếm nội dung. XLSX giữ màu nền, màu chữ, căn lề và thông tin định dạng số (không tính lại công thức hoặc định dạng số đầy đủ). Giới hạn ảnh 384 KiB/12 megapixel, tổng file mở 200 MiB. Poppler/LibreOffice tùy chọn theo định dạng. Chưa nghiệm thu Antigravity thật; không phải bản stable.
+
+RC3: Agent edit plan gửi vùng chọn để lập kế hoạch chỉnh sửa, chưa ghi file. Replace text thử nghiệm thay một text run duy nhất trong DOCX/PPTX đã mở từ host có quyền ghi. Kiểm tra SHA-256 trước/sau lưu; không có CAS nguyên tử nên cần sao lưu và tránh chỉnh đồng thời. Chưa nghiệm thu Antigravity thật.

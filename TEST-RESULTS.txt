@@ -1,1 +1,1 @@
-1.0.0-rc.2: CI pending; v0.3 core, render and benchmark passed (run 47528161926).
+RC3 CI pending. RC2 core, render, browser all passed (run 47530101515).

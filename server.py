@@ -6,6 +6,8 @@ import native_preview as native
 import office_media as media
 import sheet_index as sindex
 import sheet_styles as styles
+import office_edit as edit
+from xml.parsers.expat import ExpatError
 
 ROOT = Path(__file__).resolve().parent
 URI = 'ui://agy-office-viewer/viewer.html'
@@ -178,7 +180,7 @@ class Store:
         elif ext in ['.txt','.md']: meta={'mode':'text'}
         elif ext=='.pdf': meta={'mode':'pdf'}
         else: meta={'mode':'office'}
-        d['ready']=True; return {'name':d['name'],**meta}
+        d['ready']=True; return {'name':d['name'],'revision':edit.sha(p.read_bytes()) if d['size']<=edit.MAX_HOST else None,**meta}
     def native(self,key,index,start):
         d=self.get(key); require(d['ext'] in ['.docx','.pptx'],'No quick preview for this format')
         integer(index,0,499); integer(start,0,native.MAX_BLOCKS)
@@ -209,6 +211,33 @@ class Store:
         require(len(assets)<=2048,'Too many image references in this document')
         d['allowed_assets']=assets
         return result
+    def prepare_edit(self,key,index,before,after,revision):
+        d=self.get(key);require(d['ext'] in ['.docx','.pptx'],'Direct editing is limited to DOCX/PPTX text runs')
+        require(d['size']<=edit.MAX_HOST,'File exceeds host write limit')
+        require(isinstance(revision,str) and revision==edit.sha(d['path'].read_bytes()),'Source revision mismatch')
+        integer(index,0,499)
+        with safe_zip(d['path']) as z:
+            if d['ext']=='.docx':
+                require(index==0,'Invalid Word section');part='word/document.xml';ns=edit.W
+            else:
+                parts=native.slides(z,xml,require);integer(index,0,len(parts)-1);part=parts[index];ns=edit.A
+            data=edit.package(z,part,ns,before,after,require)
+        token=secrets.token_urlsafe(24)
+        d['edit_candidate']=(token,data)
+        return {'token':token,'size':len(data),'revision':edit.sha(data),'before':before,'after':after}
+
+    def edit_chunk(self,key,token,offset):
+        d=self.get(key); candidate=d.get('edit_candidate')
+        require(candidate is not None and candidate[0]==token,'Unknown edit candidate')
+        data=candidate[1]; integer(offset,0,len(data)-1)
+        chunk=data[offset:offset+MAX_CHUNK]
+        return {'data':base64.b64encode(chunk).decode(),'offset':offset+len(chunk)}
+
+    def discard_edit(self,key,token):
+        d=self.get(key);candidate=d.get('edit_candidate')
+        if candidate and candidate[0]==token:d.pop('edit_candidate',None)
+        return {'discarded':True}
+
     def asset(self,key,path):
         d=self.get(key)
         require(isinstance(path,str) and path in d.get('allowed_assets',()),'Image has not been referenced by a preview')
@@ -308,7 +337,7 @@ APP={'ui':{'visibility':['app']}}
 def ui_meta(entries): return {'ui':{'resourceUri':URI},'com.google.antigravity/ui':{'entrypoints':entries}}
 TOOLS=[tool('open_office','Open local Office Viewer. The user chooses a document.',meta=ui_meta([{'type':'aux_pane','title':'Office Viewer'},{'type':'global','title':'Office Viewer'}])),tool('view_file','Open a host-selected Office file.',{'file':{'type':'object','properties':{'name':S,'resourceUri':S},'required':['name','resourceUri']}},['file'],ui_meta([{'type':'file','title':'Office Viewer','extensions':[e for e in EXTS if e not in ['.pdf','.txt','.md']]}]))]
 SPECS={
-'asset':({'key':S,'path':S},['key','path']), 'native_find':({'key':S,'query':S,'start':I},['key','query','start']), 'native':({'key':S,'index':I,'start':I},['key','index','start']), 'begin':({'name':S,'size':I},['name','size']), 'chunk':({'key':S,'offset':I,'data':S},['key','offset','data']), 'finish':({'key':S},['key']), 'close':({'key':S},['key']), 'info':({'key':S,'convert':B},['key']), 'page':({'key':S,'page':I},['key','page']), 'search':({'key':S,'query':S,'start':I},['key','query','start']), 'sheet':({'key':S,'index':I,'start':I,'count':I,'first':I,'width':I},['key','index','start','count','first','width']), 'text':({'key':S},['key'])}
+'prepare_edit':({'key':S,'index':I,'before':S,'after':S,'revision':S},['key','index','before','after','revision']), 'edit_chunk':({'key':S,'token':S,'offset':I},['key','token','offset']), 'discard_edit':({'key':S,'token':S},['key','token']), 'asset':({'key':S,'path':S},['key','path']), 'native_find':({'key':S,'query':S,'start':I},['key','query','start']), 'native':({'key':S,'index':I,'start':I},['key','index','start']), 'begin':({'name':S,'size':I},['name','size']), 'chunk':({'key':S,'offset':I,'data':S},['key','offset','data']), 'finish':({'key':S},['key']), 'close':({'key':S},['key']), 'info':({'key':S,'convert':B},['key']), 'page':({'key':S,'page':I},['key','page']), 'search':({'key':S,'query':S,'start':I},['key','query','start']), 'sheet':({'key':S,'index':I,'start':I,'count':I,'first':I,'width':I},['key','index','start','count','first','width']), 'text':({'key':S},['key'])}
 for name,(props,required) in SPECS.items(): TOOLS.append(tool(name,'Local viewer helper: '+name,props,required,APP))
 
 def call(store,name,args):
@@ -319,7 +348,7 @@ def call(store,name,args):
 
 def dispatch(store,method,params):
     if method=='initialize':
-        version=params.get('protocolVersion','2025-11-25'); return {'protocolVersion':version if version in ['2024-11-05','2025-03-26','2025-06-18','2025-11-25'] else '2025-11-25','capabilities':{'tools':{},'resources':{}},'serverInfo':{'name':'agy-office-viewer','version':'1.0.0-rc.2'}}
+        version=params.get('protocolVersion','2025-11-25'); return {'protocolVersion':version if version in ['2024-11-05','2025-03-26','2025-06-18','2025-11-25'] else '2025-11-25','capabilities':{'tools':{},'resources':{}},'serverInfo':{'name':'agy-office-viewer','version':'1.0.0-rc.3'}}
     if method=='ping': return {}
     if method=='tools/list': return {'tools':TOOLS}
     if method=='resources/list': return {'resources':[{'uri':URI,'name':'Office Viewer','mimeType':'text/html;profile=mcp-app'}]}
@@ -328,7 +357,7 @@ def dispatch(store,method,params):
         require(params.get('uri')==URI,'Unknown resource'); return {'contents':[{'uri':URI,'mimeType':'text/html;profile=mcp-app','text':(ROOT/'ui/viewer.html').read_text(encoding='utf-8')}]}
     if method=='tools/call':
         try: return call(store,params.get('name'),params.get('arguments',{}))
-        except (ViewerError,ValueError,TypeError,KeyError,OSError,zipfile.BadZipFile,ET.ParseError,csv.Error) as e:
+        except (ViewerError,ValueError,TypeError,KeyError,OSError,zipfile.BadZipFile,ET.ParseError,ExpatError,csv.Error) as e:
             return {'isError':True,'content':[{'type':'text','text':str(e)[:400] if isinstance(e,ViewerError) else 'Invalid or unreadable document or request.'}]}
     raise ViewerError('Unsupported method')
 
