@@ -14,7 +14,24 @@ async function localImage(root,relative){
   const png=b.length>=24&&b.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]));
   const jpeg=b.length>=4&&b[0]===255&&b[1]===216;
   if(!png&&!jpeg)throw Error('Only local PNG/JPEG images are supported');
-  return 'data:image/'+(png?'png':'jpeg')+';base64,'+b.toString('base64');
+  let width=0,height=0;
+  if(png&&b.subarray(12,16).toString()==='IHDR'){width=b.readUInt32BE(16);height=b.readUInt32BE(20)}
+  else if(jpeg){
+    let i=2;
+    while(i+4<=b.length&&b[i]===255){
+      while(i<b.length&&b[i]===255)i++;
+      if(i>=b.length)break;
+      const marker=b[i++];
+      if(marker===0xd9||marker===0xda)break;
+      if(marker===1||(marker>=0xd0&&marker<=0xd7))continue;
+      if(i+2>b.length)break;
+      const n=b.readUInt16BE(i);if(n<2||i+n>b.length)break;
+      if([0xc0,0xc1,0xc2].includes(marker)&&n>=8){height=b.readUInt16BE(i+3);width=b.readUInt16BE(i+5);break}
+      i+=n;
+    }
+  }
+  if(!width||!height||width>8192||height>8192||width*height>16000000)throw Error('Unsupported or oversized raster dimensions');
+  return {data:'data:image/'+(png?'png':'jpeg')+';base64,'+b.toString('base64'),width,height};
 }
 export async function generate(spec,root,output){
   const model=compile(spec);
@@ -41,7 +58,7 @@ export async function generate(spec,root,output){
         const rows=[o.headers.map(text=>({text,options:{bold:true,color:'FFFFFF',fill:{color:model.theme.accent}}})),...o.rows.map((row,i)=>row.map(text=>({text,options:{fill:{color:i%2?model.theme.soft:model.theme.paper}}})))];
         slide.addTable(rows,{...g,colW:Array(o.headers.length).fill(o.w/o.headers.length),rowH:.58,fontFace:model.font,fontSize:15,color:model.theme.ink,margin:5,autoPage:false,border:{type:'solid',pt:.5,color:model.theme.soft}});
       }else if(o.kind==='image'){
-        const data=await localImage(root,o.asset);slide.addImage({data,...pptx.imageSizingContain(data,o.x,o.y,o.w,o.h)});
+        const asset=await localImage(root,o.asset);const scale=Math.min(o.w/asset.width,o.h/asset.height);const w=asset.width*scale,h=asset.height*scale;slide.addImage({data:asset.data,x:o.x+(o.w-w)/2,y:o.y+(o.h-h)/2,w,h});
       }
     }
     if(page.notes)slide.addNotes(page.notes);
