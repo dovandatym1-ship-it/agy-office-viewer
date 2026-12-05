@@ -20,3 +20,9 @@ Actual app protocol, host file picker permissions, OS-specific executable paths 
 
 ## Browser mock (optional)
 Install `playwright` in your development environment and Chromium (`playwright install chromium` if not already installed). Run `python tests/browser_smoke.py` to exercise iframe handshake, picker upload, grid, Ask selection, host resource read and tab close against the actual Python server methods. It simulates the bridge, not Antigravity itself.
+
+## v0.2.0 additions
+- Install with only Python/agy; verify missing optional renderer commands do not block installation.
+- Open DOCX/PPTX with no LibreOffice or Poppler. Verify headings, tables, slide order, text selection and chunk navigation.
+- Test malformed relationships, oversized XML and document limits; ensure optional layout remains accessible after quick-preview errors.
+- Compare cold/warm open, repeated sheet window and PDF page, memory on eight tabs, and native-host file picker behavior. Record actual timing and RSS on macOS; no speed target is certified yet.

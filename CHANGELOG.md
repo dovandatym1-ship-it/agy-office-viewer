@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0 (candidate)
+- Direct bounded OOXML semantic preview for DOCX and PPTX; text, headings, tables and slide navigation.
+- Optional LibreOffice/Poppler page layout; no mandatory external engines for core installation.
+- Cache quick preview, last spreadsheet window, PDF metadata and last rasterized page.
+- Slice local file uploads rather than reading the entire file into one JS buffer.
+- Add direct-preview and cache regression tests. Real host and performance acceptance pending.
+
 ## 0.1.0
 - MCP Apps plugin with separate native file-viewer entrypoint and Office panel.
 - Local document picker, multiple tabs, worksheet inspection, print-layout and PDF page preview, text extraction/search and explicitly approved Ask selection.

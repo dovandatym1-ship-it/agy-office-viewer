@@ -2,6 +2,7 @@
 import base64, csv, io, json, os, re, secrets, shutil, subprocess, sys, tempfile, time, zipfile
 from pathlib import Path, PurePosixPath
 import xml.etree.ElementTree as ET
+import native_preview as native
 
 ROOT = Path(__file__).resolve().parent
 URI = 'ui://agy-office-viewer/viewer.html'
@@ -145,10 +146,27 @@ class Store:
             with p.open('rb') as f: require(f.read(5)==b'%PDF-','Invalid PDF signature')
         if ext=='.xlsx': meta={'mode':'sheet','sheets':[s['name'] for s in sheet_book(p)]}
         elif ext=='.csv': meta={'mode':'sheet','sheets':['CSV']}
+        elif ext in ['.docx','.pptx']: meta={'mode':'native','kind':'word' if ext=='.docx' else 'slides'}
         elif ext in ['.txt','.md']: meta={'mode':'text'}
         elif ext=='.pdf': meta={'mode':'pdf'}
         else: meta={'mode':'office'}
         d['ready']=True; return {'name':d['name'],**meta}
+    def native(self,key,index,start):
+        d=self.get(key); require(d['ext'] in ['.docx','.pptx'],'No quick preview for this format')
+        integer(index,0,499); integer(start,0,native.MAX_BLOCKS)
+        with safe_zip(d['path']) as z:
+            if d['ext']=='.docx':
+                require(index==0,'Invalid Word section')
+                if 'native_blocks' not in d: d['native_blocks']=native.word_blocks(z,xml,require)
+                blocks=d['native_blocks']; total=1
+            else:
+                if 'slide_paths' not in d: d['slide_paths']=native.slides(z,xml,require)
+                total=len(d['slide_paths']); integer(index,0,total-1)
+                if d.get('native_index')!=index:
+                    blocks=native.slide_blocks(z,d['slide_paths'][index],xml,require)
+                    d['native_blocks']=blocks; d['native_index']=index
+                else: blocks=d['native_blocks']
+        return {**native.window(blocks,start,require),'sections':total,'index':index}
     def pdf(self,key,convert=False):
         d=self.get(key); p=d['path']; ext=d['ext']
         require(ext not in ['.csv','.txt','.md'],'No page renderer for this format')
@@ -161,14 +179,18 @@ class Store:
         run([executable('soffice'),'-env:UserInstallation='+profile.as_uri(),'--headless','--nologo','--nodefault','--norestore','--convert-to','pdf','--outdir',str(d['dir']),str(p)])
         require(out.is_file() and out.stat().st_size<=100*1024*1024,'Conversion did not produce a usable PDF'); return out
     def info(self,key,convert=False):
-        p=self.pdf(key,convert); info=run([executable('pdfinfo'),str(p)]).decode(errors='replace'); m=re.search(r'^Pages:\s+(\d+)',info,re.M)
-        require(m and int(m[1])<=10000,'Invalid or oversized page count'); return {'pages':int(m[1])}
+        d=self.get(key); p=self.pdf(key,convert)
+        if 'pdf_info' in d: return d['pdf_info']
+        info=run([executable('pdfinfo'),str(p)]).decode(errors='replace'); m=re.search(r'^Pages:\s+(\d+)',info,re.M)
+        require(m and 0<int(m[1])<=10000,'Invalid or oversized page count'); d['pdf_info']={'pages':int(m[1])}; return d['pdf_info']
     def page(self,key,page):
-        integer(page,1,self.info(key)['pages']); p=self.pdf(key)
+        integer(page,1,self.info(key)['pages']); d=self.get(key); p=self.pdf(key)
+        if d.get('page_cache_number')==page: return d['page_cache']
         raw=run([executable('pdftoppm'),'-f',str(page),'-l',str(page),'-scale-to','1400','-jpeg','-jpegopt','quality=78','-singlefile',str(p)])
         require(len(raw)<=600000 and raw.startswith(b'\xff\xd8'),'Page exceeds preview limit')
         text=run([executable('pdftotext'),'-f',str(page),'-l',str(page),'-layout',str(p),'-']).decode(errors='replace')[:24000]
-        return {'jpeg':base64.b64encode(raw).decode(),'text':text}
+        d['page_cache']={'jpeg':base64.b64encode(raw).decode(),'text':text}; d['page_cache_number']=page
+        return d['page_cache']
     def search(self,key,query,start):
         require(isinstance(query,str) and 0<len(query)<=200,'Invalid search')
         pages=self.info(key)['pages']; integer(start,1,pages); end=min(pages,start+49)
@@ -181,8 +203,11 @@ class Store:
     def sheet(self,key,index,start,count,first,width):
         d=self.get(key); integer(start,1,1048576); integer(count,1,60); integer(first,1,16384); integer(width,1,30)
         require(d['ext'] in ['.xlsx','.csv'],'Not a spreadsheet')
+        cache_key=(index,start,count,first,width)
+        if d.get('sheet_cache_key')==cache_key: return d['sheet_cache']
         result=sheet_data(d['path'],index,start,count,first,width) if d['ext']=='.xlsx' else csv_data(d['path'],start,count,first,width)
-        require(len(json.dumps(result,ensure_ascii=True))<700000,'Range too large; reduce columns or rows'); return result
+        require(len(json.dumps(result,ensure_ascii=True))<700000,'Range too large; reduce columns or rows')
+        d['sheet_cache_key']=cache_key; d['sheet_cache']=result; return result
     def text(self,key):
         d=self.get(key); require(d['ext'] in ['.txt','.md'],'Not a text document')
         with d['path'].open(encoding='utf-8-sig',errors='replace') as f: text=f.read(100001)
@@ -197,7 +222,7 @@ APP={'ui':{'visibility':['app']}}
 def ui_meta(entries): return {'ui':{'resourceUri':URI},'com.google.antigravity/ui':{'entrypoints':entries}}
 TOOLS=[tool('open_office','Open local Office Viewer. The user chooses a document.',meta=ui_meta([{'type':'aux_pane','title':'Office Viewer'},{'type':'global','title':'Office Viewer'}])),tool('view_file','Open a host-selected Office file.',{'file':{'type':'object','properties':{'name':S,'resourceUri':S},'required':['name','resourceUri']}},['file'],ui_meta([{'type':'file','title':'Office Viewer','extensions':[e for e in EXTS if e not in ['.pdf','.txt','.md']]}]))]
 SPECS={
-'begin':({'name':S,'size':I},['name','size']), 'chunk':({'key':S,'offset':I,'data':S},['key','offset','data']), 'finish':({'key':S},['key']), 'close':({'key':S},['key']), 'info':({'key':S,'convert':B},['key']), 'page':({'key':S,'page':I},['key','page']), 'search':({'key':S,'query':S,'start':I},['key','query','start']), 'sheet':({'key':S,'index':I,'start':I,'count':I,'first':I,'width':I},['key','index','start','count','first','width']), 'text':({'key':S},['key'])}
+'native':({'key':S,'index':I,'start':I},['key','index','start']), 'begin':({'name':S,'size':I},['name','size']), 'chunk':({'key':S,'offset':I,'data':S},['key','offset','data']), 'finish':({'key':S},['key']), 'close':({'key':S},['key']), 'info':({'key':S,'convert':B},['key']), 'page':({'key':S,'page':I},['key','page']), 'search':({'key':S,'query':S,'start':I},['key','query','start']), 'sheet':({'key':S,'index':I,'start':I,'count':I,'first':I,'width':I},['key','index','start','count','first','width']), 'text':({'key':S},['key'])}
 for name,(props,required) in SPECS.items(): TOOLS.append(tool(name,'Local viewer helper: '+name,props,required,APP))
 
 def call(store,name,args):
@@ -208,7 +233,7 @@ def call(store,name,args):
 
 def dispatch(store,method,params):
     if method=='initialize':
-        version=params.get('protocolVersion','2025-11-25'); return {'protocolVersion':version if version in ['2024-11-05','2025-03-26','2025-06-18','2025-11-25'] else '2025-11-25','capabilities':{'tools':{},'resources':{}},'serverInfo':{'name':'agy-office-viewer','version':'0.1.0'}}
+        version=params.get('protocolVersion','2025-11-25'); return {'protocolVersion':version if version in ['2024-11-05','2025-03-26','2025-06-18','2025-11-25'] else '2025-11-25','capabilities':{'tools':{},'resources':{}},'serverInfo':{'name':'agy-office-viewer','version':'0.2.0'}}
     if method=='ping': return {}
     if method=='tools/list': return {'tools':TOOLS}
     if method=='resources/list': return {'resources':[{'uri':URI,'name':'Office Viewer','mimeType':'text/html;profile=mcp-app'}]}

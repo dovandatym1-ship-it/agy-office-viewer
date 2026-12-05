@@ -1,10 +1,10 @@
-# AGY Office Viewer · v0.1.0
+# AGY Office Viewer · v0.2.0
 
-Independent, read-only document viewer for Google Antigravity App 2.34+. It uses the documented MCP Apps `file`, `aux_pane`, and `global` entrypoints, not a BYOM modification. No HTTP listener, no remote rendering, no API keys, and no arbitrary file-path reads. Runtime is Python standard library plus installed LibreOffice and Poppler executables. The UI is self-contained HTML.
+Independent, read-only document viewer for Google Antigravity App 2.34+. It uses the documented MCP Apps `file`, `aux_pane`, and `global` entrypoints, not a BYOM modification. No HTTP listener, no remote rendering, no API keys, and no arbitrary file-path reads. Core runtime is Python standard library only. LibreOffice and Poppler are optional page-layout engines. The UI is self-contained HTML.
 
 ## macOS installation
 
-Prerequisites: Antigravity App 2.34+, its `agy` CLI, Python 3.10+, Homebrew (for the commands below). Install the local renderers:
+Prerequisites: Antigravity App 2.34+, its `agy` CLI, Python 3.10+, Homebrew (for the commands below). Optional: install the local renderers for PDF and faithful page-layout mode:
 
 ```sh
 brew install python poppler
@@ -32,10 +32,12 @@ If an updated build is not visible, restart the MCP server in Customizations > I
 
 | Type | Preview |
 |---|---|
-| DOCX, DOC, ODT | Page image and extractable text via local LibreOffice + Poppler |
+| DOCX | Direct quick preview of headings, paragraphs and tables; optional page layout via LibreOffice + Poppler |
+| DOC, ODT | Optional page layout via LibreOffice + Poppler |
 | XLSX | Read-only worksheet grid, tabs, cell address navigation, cached values and formula inspection, in-window merged cells, filter visible rows; optional print-layout preview |
 | CSV | UTF-8 grid, delimiter detection, navigation and visible-row filter |
-| PPTX, PPT, ODP | Slide/page preview via LibreOffice + Poppler |
+| PPTX | Direct slide-order text/table preview; optional page layout |
+| PPT, ODP | Optional page layout via LibreOffice + Poppler |
 | XLS, ODS | Print-layout preview (not an interactive grid) |
 | PDF | Page image and text, zoom, search in batches of 50 pages |
 | TXT, MD | Plain text (not rendered Markdown) |
@@ -67,3 +69,7 @@ Core tests use standard library only; optional renderer integration tests requir
 - [LibreOffice](https://www.libreoffice.org/) and [Poppler](https://poppler.freedesktop.org/)
 
 This project is independent, not endorsed by Google or Microsoft. AGY-BYOM is an architectural reference only; no BYOM source code is bundled.
+
+## v0.2.0 quick preview
+
+DOCX and PPTX read OOXML directly; no conversion, network, JS libraries or external executable for quick mode. This is semantic preview, not pixel-accurate rendering: images, charts, headers/footers, advanced styling and animations are not reproduced. Individual text/cell values are clipped to bounded lengths. Large XML, complex tables or excessive text can require optional page layout. PPTX uses presentation relationships for slide order. Quick previews and the last requested sheet range/page are cached per open document; picker uploads use bounded slices. PDF viewer in this plugin still requires Poppler; the host's native PDF viewer is unaffected. Legacy Office/OpenDocument page layout still needs both engines. Caches are released on close/expiry. No runtime benchmark or real Antigravity acceptance claimed for this release candidate.
