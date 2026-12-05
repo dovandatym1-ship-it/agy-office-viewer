@@ -16,8 +16,7 @@ def replace_run(raw,namespace,before,after,require):
     require(all(ord(c)>=32 and not 0xD800<=ord(c)<=0xDFFF and ord(c) not in (0xFFFE,0xFFFF) for c in after),'Invalid XML characters')
     require(len(raw)<=8*1024*1024 and b'\x00' not in raw and not re.search(br'<!\s*(?:DOCTYPE|ENTITY)',raw,re.I),'Unsafe or oversized XML')
     decoded=raw.decode('utf-8-sig')
-    declaration=re.match(r'<\?xml\s+[^?]*\bencoding\s*=\s*["']([^"']+)["']',decoded,re.I)
-    require(not declaration or declaration[1].lower() in ('utf-8','utf8'),'Only UTF-8 XML text runs can be edited')
+    # Expat reports the declared encoding without fragile regex quoting.
     p=expat.ParserCreate(namespace_separator='|'); stack=[]; matches=[]; target=namespace+'|t'
     def start(name,attrs):
         idx=p.CurrentByteIndex
@@ -42,6 +41,7 @@ def replace_run(raw,namespace,before,after,require):
         segment=raw[i+1:stop]
         require(b'<' not in segment,'Complex text token; use agent workflow')
         matches.append((i+1,stop))
+    p.XmlDeclHandler=lambda version,encoding,standalone: require(encoding is None or encoding.lower() in ('utf-8','utf8'),'Only UTF-8 XML text runs can be edited')
     p.StartElementHandler=start;p.EndElementHandler=end;p.CharacterDataHandler=chars
     p.Parse(raw,True)
     require(len(matches)==1,'Selection must match exactly one complete text run in this part')
