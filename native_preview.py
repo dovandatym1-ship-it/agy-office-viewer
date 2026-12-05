@@ -1,5 +1,7 @@
 """Bounded semantic OOXML preview; deliberately not an Office layout engine."""
 import json
+import re
+import office_media as media
 from pathlib import PurePosixPath
 
 W='http://schemas.openxmlformats.org/wordprocessingml/2006/main'
@@ -43,10 +45,32 @@ def bounded_blocks(blocks,require):
     require(len(json.dumps(blocks,ensure_ascii=True))<=MAX_MODEL,'Document exceeds quick-preview text limit')
     return blocks
 
+def word_runs(paragraph):
+    runs=[]; budget=2000
+    for run in paragraph.iter(tag(W,'r')):
+        if len(runs)>=128 or budget<=0:break
+        text=words(run,W,budget);budget-=len(text)
+        if not text:continue
+        props=run.find(tag(W,'rPr')); style={}
+        if props is not None:
+            for n in ('b','i','strike'):
+                el=props.find(tag(W,n))
+                if el is not None and el.get(tag(W,'val'),'true') not in ('0','false','off'):style[n]=True
+            u=props.find(tag(W,'u'))
+            if u is not None and u.get(tag(W,'val'),'single')!='none':style['u']=True
+            c=props.find(tag(W,'color'))
+            if c is not None and re.fullmatch('[0-9a-fA-F]{6}',c.get(tag(W,'val'),'')):style['color']='#'+c.get(tag(W,'val'))
+            sz=props.find(tag(W,'sz'))
+            if sz is not None:
+                try:style['size']=max(8,min(72,int(sz.get(tag(W,'val')))/2))
+                except (ValueError,TypeError):pass
+        runs.append({'text':text,**style})
+    return runs if any(len(r)>1 for r in runs) and ''.join(r['text'] for r in runs)==words(paragraph,W) else None
+
 def word_blocks(z,read_xml,require):
     root=bounded_xml(z,'word/document.xml',read_xml,require)
     body=root.find(tag(W,'body')); require(body is not None,'Missing document body')
-    blocks=[]
+    blocks=[]; rels=media.relationships(z,'word/document.xml',read_xml,require); checked={}
     for child in body:
         if child.tag==tag(W,'p'):
             style=child.find('./'+tag(W,'pPr')+'/'+tag(W,'pStyle'))
@@ -54,7 +78,15 @@ def word_blocks(z,read_xml,require):
             text=words(child,W)
             if text.strip():
                 heading=style.lower().startswith(('heading','title'))
-                blocks.append({'kind':'heading' if heading else 'paragraph','text':text})
+                block={'kind':'heading' if heading else 'paragraph','text':text}
+                runs=word_runs(child)
+                if runs: block['runs']=runs
+                blocks.append(block)
+            for blip in child.iter(tag(A,'blip')):
+                path=rels.get(blip.get(tag(R,'embed')))
+                if path not in checked: checked[path]=media.available(z,path)
+                blocks.append({'kind':'image','asset':path} if checked[path] else {'kind':'paragraph','text':'[Image omitted in quick preview]'})
+                require(len(blocks)<=MAX_BLOCKS,'Document exceeds quick-preview block limit')
         elif child.tag==tag(W,'tbl'):
             blocks.extend(cell_rows(child,W,require))
         require(len(blocks)<=MAX_BLOCKS,'Document exceeds quick-preview block limit')
@@ -109,10 +141,10 @@ def slide_scene(z,path,read_xml,require):
     root=bounded_xml(z,path,read_xml,require)
     tree=root.find('./'+tag(P,'cSld')+'/'+tag(P,'spTree'))
     if tree is None:return None
-    items=[]; omitted=0; budget=0
+    items=[]; omitted=0; budget=0; rels=media.relationships(z,path,read_xml,require); checked={}
     for shape in tree:
         if shape.tag in (tag(P,'nvGrpSpPr'),tag(P,'grpSpPr')): continue
-        if shape.tag!=tag(P,'sp'):
+        if shape.tag not in (tag(P,'sp'),tag(P,'pic')):
             omitted+=1; continue
         props=shape.find(tag(P,'spPr')); body=shape.find(tag(P,'txBody'))
         if props is None: omitted+=1; continue
@@ -125,6 +157,13 @@ def slide_scene(z,path,read_xml,require):
             omitted+=1; continue
         if xfrm.get('rot','0')!='0' or xfrm.get('flipH') in ('1','true') or xfrm.get('flipV') in ('1','true'):
             omitted+=1;continue
+        if shape.tag==tag(P,'pic'):
+            blip=shape.find('./'+tag(P,'blipFill')+'/'+tag(A,'blip'))
+            asset=rels.get(blip.get(tag(R,'embed'))) if blip is not None else None
+            if asset not in checked:checked[asset]=media.available(z,asset)
+            if not checked[asset] or len(items)>=120:omitted+=1;continue
+            items.append({'x':x/width,'y':y/height,'w':cx/width,'h':cy/height,'asset':asset})
+            continue
         geometry=props.find(tag(A,'prstGeom'))
         if props.find(tag(A,'custGeom')) is not None or (geometry is not None and geometry.get('prst') not in ('rect','roundRect','ellipse')):
             omitted+=1;continue
@@ -142,3 +181,14 @@ def slide_scene(z,path,read_xml,require):
             font=max(6,min(96,num(run.get('sz'),1800)/100));color=rgb(run,color)
         items.append({'x':x/width,'y':y/height,'w':cx/width,'h':cy/height,'text':text,'font':font,'color':color,'fill':rgb(props,'transparent'),'stroke':rgb(props.find(tag(A,'ln')),'transparent'),'geometry':geometry.get('prst') if geometry is not None else 'rect'})
     return {'aspect':width/height,'width':width,'items':items,'omitted':omitted} if items else None
+
+
+def hits(blocks,query,section,limit=40):
+    found=[]
+    for i,block in enumerate(blocks):
+        value='\n'.join('\t'.join(row) for row in block['rows']) if block['kind']=='table' else block.get('text','')
+        pos=value.casefold().find(query.casefold())
+        if pos<0:continue
+        found.append({'section':section,'offset':(i//WINDOW)*WINDOW,'excerpt':value[max(0,pos-40):pos+120]})
+        if len(found)>=limit:break
+    return found

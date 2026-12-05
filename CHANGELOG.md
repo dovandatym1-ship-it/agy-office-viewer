@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.0-rc.1
+- Direct DOCX inline formatting and lazy raster assets; positioned PPTX pictures.
+- Bounded Office search, aggregate input budget and stdio line limit.
+- Browser smoke in CI and stable release acceptance gate.
+
 ## 0.3.0 (candidate)
 - Sparse active-sheet SQLite index with bounded input and large-sheet fallback.
 - Approximate PPTX slide canvas using explicit OOXML geometry, text and RGB colors.

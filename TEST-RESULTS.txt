@@ -1,1 +1,1 @@
-v0.3.0 candidate: CI pending. v0.2.0 core and render jobs passed (run 47527491825).
+1.0.0-rc.1 candidate: CI pending. v0.3.0 core and render passed (run 47528161926).

@@ -3,6 +3,7 @@ import base64, csv, io, json, os, re, secrets, shutil, subprocess, sys, tempfile
 from pathlib import Path, PurePosixPath
 import xml.etree.ElementTree as ET
 import native_preview as native
+import office_media as media
 import sheet_index as sindex
 
 ROOT = Path(__file__).resolve().parent
@@ -11,6 +12,7 @@ EXTS = ['.docx','.xlsx','.pptx','.doc','.xls','.ppt','.odt','.ods','.odp','.csv'
 MAX_FILE = 50*1024*1024
 MAX_CHUNK = 192*1024
 MAX_DOCS = 8
+MAX_SESSION_INPUT = 200*1024*1024
 TTL = 3600
 NS = {'s':'http://schemas.openxmlformats.org/spreadsheetml/2006/main','r':'http://schemas.openxmlformats.org/officeDocument/2006/relationships','p':'http://schemas.openxmlformats.org/package/2006/relationships'}
 
@@ -148,7 +150,7 @@ class Store:
         self.clean(); require(len(self.docs)<MAX_DOCS,'Too many open files; close one first')
         require(isinstance(name,str) and 0<len(name)<=255,'Invalid file name')
         ext=Path(name).suffix.lower(); require(ext in EXTS,'Unsupported file type')
-        integer(size,1,MAX_FILE); key=secrets.token_urlsafe(24); folder=self.root/key; folder.mkdir(mode=0o700)
+        integer(size,1,MAX_FILE); require(sum(x['size'] for x in self.docs.values())+size<=MAX_SESSION_INPUT,'Session input budget exceeded; close a file'); key=secrets.token_urlsafe(24); folder=self.root/key; folder.mkdir(mode=0o700)
         p=folder/('document'+ext); p.touch(mode=0o600)
         self.docs[key]={'dir':folder,'path':p,'ext':ext,'name':name,'size':size,'offset':0,'ready':False,'at':time.monotonic()}
         return {'id':key}
@@ -195,7 +197,39 @@ class Store:
                     d['scene']=native.slide_scene(z,d['slide_paths'][index],xml,require)
                 d['scene_index']=index
             result['scene']=d['scene']
+        assets=set(d.get('allowed_assets',()))
+        for block in result['blocks']:
+            if block.get('asset'):assets.add(block['asset'])
+        for item in (result.get('scene') or {}).get('items',[]):
+            if item.get('asset'):assets.add(item['asset'])
+        require(len(assets)<=2048,'Too many image references in this document')
+        d['allowed_assets']=assets
         return result
+    def asset(self,key,path):
+        d=self.get(key)
+        require(isinstance(path,str) and path in d.get('allowed_assets',()),'Image has not been referenced by a preview')
+        with safe_zip(d['path']) as z:
+            mime,w,h,data=media.read(z,path,require)
+        return {'mime':mime,'width':w,'height':h,'data':base64.b64encode(data).decode()}
+
+    def native_find(self,key,query,start):
+        d=self.get(key); require(d['ext'] in ['.docx','.pptx'],'Not a native preview')
+        require(isinstance(query,str) and 0<len(query.strip())<=200,'Invalid search query')
+        integer(start,0,499); query=query.strip()
+        with safe_zip(d['path']) as z:
+            if d['ext']=='.docx':
+                require(start==0,'Invalid Word search offset')
+                if 'native_blocks' not in d:d['native_blocks']=native.word_blocks(z,xml,require)
+                return {'hits':native.hits(d['native_blocks'],query,0),'next':None}
+            if 'slide_paths' not in d:d['slide_paths']=native.slides(z,xml,require)
+            paths=d['slide_paths'];integer(start,0,len(paths)-1); end=min(start+8,len(paths))
+            result=[]
+            for i in range(start,end):
+                blocks=native.slide_blocks(z,paths[i],xml,require)
+                result.extend(native.hits(blocks,query,i))
+                if len(result)>=40:return {'hits':result[:40],'next':i+1 if i+1<len(paths) else None}
+            return {'hits':result,'next':end if end<len(paths) else None}
+
     def pdf(self,key,convert=False):
         d=self.get(key); p=d['path']; ext=d['ext']
         require(ext not in ['.csv','.txt','.md'],'No page renderer for this format')
@@ -265,7 +299,7 @@ APP={'ui':{'visibility':['app']}}
 def ui_meta(entries): return {'ui':{'resourceUri':URI},'com.google.antigravity/ui':{'entrypoints':entries}}
 TOOLS=[tool('open_office','Open local Office Viewer. The user chooses a document.',meta=ui_meta([{'type':'aux_pane','title':'Office Viewer'},{'type':'global','title':'Office Viewer'}])),tool('view_file','Open a host-selected Office file.',{'file':{'type':'object','properties':{'name':S,'resourceUri':S},'required':['name','resourceUri']}},['file'],ui_meta([{'type':'file','title':'Office Viewer','extensions':[e for e in EXTS if e not in ['.pdf','.txt','.md']]}]))]
 SPECS={
-'native':({'key':S,'index':I,'start':I},['key','index','start']), 'begin':({'name':S,'size':I},['name','size']), 'chunk':({'key':S,'offset':I,'data':S},['key','offset','data']), 'finish':({'key':S},['key']), 'close':({'key':S},['key']), 'info':({'key':S,'convert':B},['key']), 'page':({'key':S,'page':I},['key','page']), 'search':({'key':S,'query':S,'start':I},['key','query','start']), 'sheet':({'key':S,'index':I,'start':I,'count':I,'first':I,'width':I},['key','index','start','count','first','width']), 'text':({'key':S},['key'])}
+'asset':({'key':S,'path':S},['key','path']), 'native_find':({'key':S,'query':S,'start':I},['key','query','start']), 'native':({'key':S,'index':I,'start':I},['key','index','start']), 'begin':({'name':S,'size':I},['name','size']), 'chunk':({'key':S,'offset':I,'data':S},['key','offset','data']), 'finish':({'key':S},['key']), 'close':({'key':S},['key']), 'info':({'key':S,'convert':B},['key']), 'page':({'key':S,'page':I},['key','page']), 'search':({'key':S,'query':S,'start':I},['key','query','start']), 'sheet':({'key':S,'index':I,'start':I,'count':I,'first':I,'width':I},['key','index','start','count','first','width']), 'text':({'key':S},['key'])}
 for name,(props,required) in SPECS.items(): TOOLS.append(tool(name,'Local viewer helper: '+name,props,required,APP))
 
 def call(store,name,args):
@@ -276,7 +310,7 @@ def call(store,name,args):
 
 def dispatch(store,method,params):
     if method=='initialize':
-        version=params.get('protocolVersion','2025-11-25'); return {'protocolVersion':version if version in ['2024-11-05','2025-03-26','2025-06-18','2025-11-25'] else '2025-11-25','capabilities':{'tools':{},'resources':{}},'serverInfo':{'name':'agy-office-viewer','version':'0.3.0'}}
+        version=params.get('protocolVersion','2025-11-25'); return {'protocolVersion':version if version in ['2024-11-05','2025-03-26','2025-06-18','2025-11-25'] else '2025-11-25','capabilities':{'tools':{},'resources':{}},'serverInfo':{'name':'agy-office-viewer','version':'1.0.0-rc.1'}}
     if method=='ping': return {}
     if method=='tools/list': return {'tools':TOOLS}
     if method=='resources/list': return {'resources':[{'uri':URI,'name':'Office Viewer','mimeType':'text/html;profile=mcp-app'}]}
@@ -292,7 +326,12 @@ def dispatch(store,method,params):
 def main():
     with tempfile.TemporaryDirectory(prefix='agy-office-') as tmp:
         store=Store(tmp)
-        for line in sys.stdin.buffer:
+        while True:
+            line=sys.stdin.buffer.readline(2*1024*1024+1)
+            if not line:break
+            if len(line)>2*1024*1024:
+                while line and not line.endswith(b'\n'):line=sys.stdin.buffer.readline(65536)
+                print(json.dumps({'jsonrpc':'2.0','id':None,'error':{'code':-32600,'message':'Request too large'}}),flush=True);continue
             req={}
             try:
                 require(len(line)<2*1024*1024,'Request too large'); req=json.loads(line)
