@@ -1,0 +1,13 @@
+# AGY Office Viewer v0.1.0
+
+Plugin đọc tài liệu Office cục bộ cho Antigravity App 2.34 trở lên, độc lập BYOM. Cài trên Mac:
+
+```bash
+brew install python poppler
+brew install --cask libreoffice
+bash scripts/install-mac.sh
+```
+
+Mở Office Viewer trong Plugins hoặc gọi `/office-viewer`. Bấm Open files hoặc mở file Office trong cây workspace. Word/PPT dùng Render pages để chuyển PDF cục bộ bằng LibreOffice; Excel có tab sheet, xem giá trị/formula đã lưu, di chuyển ô, lọc vùng đang hiển thị, chọn nhiều ô bằng Ctrl/Cmd. PDF có tìm kiếm, zoom, điều hướng trang. Không ghi vào file gốc. Chỉ chọn Ask selection nếu muốn gửi nội dung cho AI. File tab do Antigravity cấp tối đa 10 MiB, chọn local tối đa 50 MiB nếu host cho phép. PDF mặc định của host không bị thay thế.
+
+**Giới hạn:** Đây là bản preview chức năng v0.1.0, chưa nghiệm thu trên Antigravity thật hoặc Mac của người dùng. Không có chỉnh sửa, so sánh phiên bản, OCR, tự động refresh hay toàn bộ định dạng Excel. LibreOffice cần font phù hợp và có thể render khác MS Office. Các bộ render không được sandbox bởi plugin; chỉ mở file đáng tin, cập nhật bộ render và dùng giới hạn mạng của hệ điều hành khi cần. Đọc README.md và TESTING.md để biết đầy đủ phạm vi.

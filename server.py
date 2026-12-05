@@ -1,0 +1,236 @@
+"""Local read-only MCP server. No network listeners or arbitrary path reads."""
+import base64, csv, io, json, os, re, secrets, shutil, subprocess, sys, tempfile, time, zipfile
+from pathlib import Path, PurePosixPath
+import xml.etree.ElementTree as ET
+
+ROOT = Path(__file__).resolve().parent
+URI = 'ui://agy-office-viewer/viewer.html'
+EXTS = ['.docx','.xlsx','.pptx','.doc','.xls','.ppt','.odt','.ods','.odp','.csv','.pdf','.txt','.md']
+MAX_FILE = 50*1024*1024
+MAX_CHUNK = 192*1024
+MAX_DOCS = 8
+TTL = 3600
+NS = {'s':'http://schemas.openxmlformats.org/spreadsheetml/2006/main','r':'http://schemas.openxmlformats.org/officeDocument/2006/relationships','p':'http://schemas.openxmlformats.org/package/2006/relationships'}
+
+class ViewerError(Exception): pass
+
+def require(ok, message):
+    if not ok: raise ViewerError(message)
+
+def integer(x, lo, hi):
+    require(type(x) is int and lo <= x <= hi, 'Invalid numeric argument')
+    return x
+
+def safe_zip(path):
+    z = zipfile.ZipFile(path)
+    try:
+        infos = z.infolist()
+        require(len(infos)<=10000 and sum(x.file_size for x in infos)<=128*1024*1024, 'Archive exceeds expansion limit')
+        require(all(x.file_size <= 32*1024*1024 and not x.flag_bits & 1 for x in infos), 'Unsupported encrypted or oversized archive member')
+        require(len({x.filename for x in infos}) == len(infos), 'Duplicate archive entries')
+        return z
+    except Exception:
+        z.close(); raise
+
+def xml(z, name):
+    data = z.read(name)
+    require(not re.search(br'<!\s*(?:DOCTYPE|ENTITY)',data,re.I) and b'\x00' not in data, 'Unsafe XML')
+    return ET.fromstring(data)
+
+def colnum(ref):
+    m = re.fullmatch(r'([A-Z]{1,3})([1-9][0-9]{0,6})',ref or '')
+    if not m: return None
+    n = 0
+    for c in m[1]: n = n*26+ord(c)-64
+    return int(m[2]),n
+
+def sheet_book(path):
+    with safe_zip(path) as z:
+        book = xml(z,'xl/workbook.xml')
+        rel = xml(z,'xl/_rels/workbook.xml.rels')
+        targets = {r.get('Id'):r.get('Target') for r in rel if r.get('TargetMode')!='External'}
+        sheets = []
+        for s in book.findall('s:sheets/s:sheet',NS):
+            target = targets.get(s.get('{'+NS['r']+'}id'),'')
+            require(target and '..' not in PurePosixPath(target).parts, 'Invalid worksheet relationship')
+            target = target.lstrip('/') if target.startswith('/') else 'xl/'+target
+            require(target.startswith('xl/') and target in z.namelist(), 'Missing worksheet')
+            sheets.append({'name':s.get('name','Sheet'),'target':target})
+        require(0<len(sheets)<=256, 'Unsupported sheet count')
+        return sheets
+
+def sheet_data(path,index,start,count,first,width):
+    sheets=sheet_book(path); integer(index,0,len(sheets)-1)
+    with safe_zip(path) as z:
+        strings=[]
+        if 'xl/sharedStrings.xml' in z.namelist():
+            strings=[''.join(t.text or '' for t in si.iter('{'+NS['s']+'}t')) for si in xml(z,'xl/sharedStrings.xml')]
+        root=xml(z,sheets[index]['target']); rows={}; maxrow=0; maxcol=0
+        for c in root.iter('{'+NS['s']+'}c'):
+            pos=colnum(c.get('r'))
+            if not pos: continue
+            r,k=pos; maxrow=max(maxrow,r); maxcol=max(maxcol,k)
+            if not (start<=r<start+count and first<=k<first+width): continue
+            v=c.find('s:v',NS); f=c.find('s:f',NS); val=v.text or '' if v is not None else ''
+            if c.get('t')=='s':
+                try: val=strings[int(val)] if int(val)>=0 else ''
+                except (ValueError,IndexError): val='[invalid shared string]'
+            elif c.get('t')=='inlineStr': val=''.join(t.text or '' for t in c.iter('{'+NS['s']+'}t'))
+            elif c.get('t')=='b': val='TRUE' if val=='1' else 'FALSE'
+            rows.setdefault(str(r),{})[str(k)]={'value':val[:2000],'formula':(f.text or '')[:2000] if f is not None else None}
+        merges=[m.get('ref') for m in root.findall('s:mergeCells/s:mergeCell',NS)][:500]
+        return {'rows':rows,'maxRow':maxrow,'maxCol':maxcol,'merges':merges}
+
+def csv_data(path,start,count,first,width):
+    rows={}; maxrow=0; maxcol=0
+    with path.open(encoding='utf-8-sig',newline='') as f:
+        sample=f.read(8192); f.seek(0)
+        try: dialect=csv.Sniffer().sniff(sample,delimiters=',;\t')
+        except csv.Error: dialect=csv.excel
+        for r,row in enumerate(csv.reader(f,dialect),1):
+            maxrow=r; maxcol=max(maxcol,len(row))
+            if start<=r<start+count:
+                rows[str(r)]={str(k):{'value':v[:2000],'formula':None} for k,v in enumerate(row,1) if first<=k<first+width}
+    return {'rows':rows,'maxRow':maxrow,'maxCol':maxcol,'merges':[]}
+
+def executable(name):
+    p=shutil.which(name)
+    if p: return p
+    for folder in ['/opt/homebrew/bin','/usr/local/bin']:
+        candidate=Path(folder)/name
+        if candidate.is_file(): return str(candidate)
+    if name=='soffice':
+        candidate=Path('/Applications/LibreOffice.app/Contents/MacOS/soffice')
+        if candidate.is_file(): return str(candidate)
+    raise ViewerError(f'Missing {name}. Install LibreOffice and Poppler; see README.')
+
+def run(args, timeout=90):
+    try: result=subprocess.run(args,capture_output=True,timeout=timeout,check=False)
+    except subprocess.TimeoutExpired: raise ViewerError('Preview timed out')
+    require(result.returncode==0, f'Local renderer failed ({result.returncode})')
+    return result.stdout
+
+class Store:
+    def __init__(self,root): self.root=Path(root); self.docs={}
+    def clean(self):
+        for key,d in list(self.docs.items()):
+            if time.monotonic()-d['at']>TTL: self.close(key)
+    def close(self,key):
+        d=self.docs.pop(key,None)
+        if d: shutil.rmtree(d['dir'],ignore_errors=True)
+    def get(self,key,ready=True):
+        self.clean(); require(isinstance(key,str) and key in self.docs,'Unknown or expired document')
+        d=self.docs[key]; require(not ready or d['ready'],'Upload not complete'); d['at']=time.monotonic(); return d
+    def begin(self,name,size):
+        self.clean(); require(len(self.docs)<MAX_DOCS,'Too many open files; close one first')
+        require(isinstance(name,str) and 0<len(name)<=255,'Invalid file name')
+        ext=Path(name).suffix.lower(); require(ext in EXTS,'Unsupported file type')
+        integer(size,1,MAX_FILE); key=secrets.token_urlsafe(24); folder=self.root/key; folder.mkdir(mode=0o700)
+        p=folder/('document'+ext); p.touch(mode=0o600)
+        self.docs[key]={'dir':folder,'path':p,'ext':ext,'name':name,'size':size,'offset':0,'ready':False,'at':time.monotonic()}
+        return {'id':key}
+    def chunk(self,key,offset,data):
+        d=self.get(key,False); require(not d['ready'],'Upload already complete')
+        integer(offset,0,d['size']); require(offset==d['offset'],'Unexpected upload offset')
+        require(isinstance(data,str) and len(data)<=4*((MAX_CHUNK+2)//3),'Chunk too large')
+        raw=base64.b64decode(data,validate=True); require(0<len(raw)<=MAX_CHUNK and offset+len(raw)<=d['size'],'Invalid chunk size')
+        with d['path'].open('ab') as f: f.write(raw)
+        d['offset']+=len(raw); return {'offset':d['offset']}
+    def finish(self,key):
+        d=self.get(key,False); require(d['offset']==d['size'],'Upload incomplete'); require(not d['ready'],'Already opened')
+        p=d['path']; ext=d['ext']
+        if ext in ['.docx','.xlsx','.pptx','.odt','.ods','.odp']:
+            with safe_zip(p): pass
+        elif ext=='.pdf':
+            with p.open('rb') as f: require(f.read(5)==b'%PDF-','Invalid PDF signature')
+        if ext=='.xlsx': meta={'mode':'sheet','sheets':[s['name'] for s in sheet_book(p)]}
+        elif ext=='.csv': meta={'mode':'sheet','sheets':['CSV']}
+        elif ext in ['.txt','.md']: meta={'mode':'text'}
+        elif ext=='.pdf': meta={'mode':'pdf'}
+        else: meta={'mode':'office'}
+        d['ready']=True; return {'name':d['name'],**meta}
+    def pdf(self,key,convert=False):
+        d=self.get(key); p=d['path']; ext=d['ext']
+        require(ext not in ['.csv','.txt','.md'],'No page renderer for this format')
+        if ext=='.pdf': return p
+        out=d['dir']/'document.pdf'
+        if out.is_file(): return out
+        require(convert is True,'Select Render pages to allow local Office conversion')
+        profile=d['dir']/'profile'; user=profile/'user'; user.mkdir(parents=True,exist_ok=True)
+        (user/'registrymodifications.xcu').write_text('<?xml version="1.0"?><oor:items xmlns:oor="http://openoffice.org/2001/registry"><item oor:path="/org.openoffice.Office.Common/Security/Scripting"><prop oor:name="MacroSecurityLevel" oor:op="fuse"><value>3</value></prop></item></oor:items>',encoding='utf-8')
+        run([executable('soffice'),'-env:UserInstallation='+profile.as_uri(),'--headless','--nologo','--nodefault','--norestore','--convert-to','pdf','--outdir',str(d['dir']),str(p)])
+        require(out.is_file() and out.stat().st_size<=100*1024*1024,'Conversion did not produce a usable PDF'); return out
+    def info(self,key,convert=False):
+        p=self.pdf(key,convert); info=run([executable('pdfinfo'),str(p)]).decode(errors='replace'); m=re.search(r'^Pages:\s+(\d+)',info,re.M)
+        require(m and int(m[1])<=10000,'Invalid or oversized page count'); return {'pages':int(m[1])}
+    def page(self,key,page):
+        integer(page,1,self.info(key)['pages']); p=self.pdf(key)
+        raw=run([executable('pdftoppm'),'-f',str(page),'-l',str(page),'-scale-to','1400','-jpeg','-jpegopt','quality=78','-singlefile',str(p)])
+        require(len(raw)<=600000 and raw.startswith(b'\xff\xd8'),'Page exceeds preview limit')
+        text=run([executable('pdftotext'),'-f',str(page),'-l',str(page),'-layout',str(p),'-']).decode(errors='replace')[:24000]
+        return {'jpeg':base64.b64encode(raw).decode(),'text':text}
+    def search(self,key,query,start):
+        require(isinstance(query,str) and 0<len(query)<=200,'Invalid search')
+        pages=self.info(key)['pages']; integer(start,1,pages); end=min(pages,start+49)
+        text=run([executable('pdftotext'),'-f',str(start),'-l',str(end),'-layout',str(self.pdf(key)),'-']).decode(errors='replace')
+        hits=[]
+        for n,part in enumerate(text.split('\f')[:end-start+1],start):
+            for line in part.splitlines():
+                if query.casefold() in line.casefold(): hits.append({'page':n,'text':line.strip()[:240]}); break
+        return {'hits':hits,'next':end+1 if end<pages else None}
+    def sheet(self,key,index,start,count,first,width):
+        d=self.get(key); integer(start,1,1048576); integer(count,1,60); integer(first,1,16384); integer(width,1,30)
+        require(d['ext'] in ['.xlsx','.csv'],'Not a spreadsheet')
+        result=sheet_data(d['path'],index,start,count,first,width) if d['ext']=='.xlsx' else csv_data(d['path'],start,count,first,width)
+        require(len(json.dumps(result,ensure_ascii=True))<700000,'Range too large; reduce columns or rows'); return result
+    def text(self,key):
+        d=self.get(key); require(d['ext'] in ['.txt','.md'],'Not a text document')
+        with d['path'].open(encoding='utf-8-sig',errors='replace') as f: text=f.read(100001)
+        return {'text':text[:100000],'truncated':len(text)>100000}
+
+S={'type':'string'}; I={'type':'integer'}; B={'type':'boolean'}
+def tool(name,desc,props=None,required=(),meta=None):
+    t={'name':name,'description':desc,'inputSchema':{'type':'object','properties':props or {},'required':list(required),'additionalProperties':False},'annotations':{'readOnlyHint':True,'openWorldHint':False}}
+    if meta: t['_meta']=meta
+    return t
+APP={'ui':{'visibility':['app']}}
+def ui_meta(entries): return {'ui':{'resourceUri':URI},'com.google.antigravity/ui':{'entrypoints':entries}}
+TOOLS=[tool('open_office','Open local Office Viewer. The user chooses a document.',meta=ui_meta([{'type':'aux_pane','title':'Office Viewer'},{'type':'global','title':'Office Viewer'}])),tool('view_file','Open a host-selected Office file.',{'file':{'type':'object','properties':{'name':S,'resourceUri':S},'required':['name','resourceUri']}},['file'],ui_meta([{'type':'file','title':'Office Viewer','extensions':[e for e in EXTS if e not in ['.pdf','.txt','.md']]}]))]
+SPECS={
+'begin':({'name':S,'size':I},['name','size']), 'chunk':({'key':S,'offset':I,'data':S},['key','offset','data']), 'finish':({'key':S},['key']), 'close':({'key':S},['key']), 'info':({'key':S,'convert':B},['key']), 'page':({'key':S,'page':I},['key','page']), 'search':({'key':S,'query':S,'start':I},['key','query','start']), 'sheet':({'key':S,'index':I,'start':I,'count':I,'first':I,'width':I},['key','index','start','count','first','width']), 'text':({'key':S},['key'])}
+for name,(props,required) in SPECS.items(): TOOLS.append(tool(name,'Local viewer helper: '+name,props,required,APP))
+
+def call(store,name,args):
+    if name in ['open_office','view_file']: return {'content':[{'type':'text','text':'Open Office Viewer in Antigravity App to select and preview a document.'}]}
+    require(name in SPECS,'Unknown tool'); props,required=SPECS[name]; require(isinstance(args,dict) and set(required)<=args.keys()<=props.keys(),'Invalid tool arguments')
+    result=getattr(store,name)(**args) or {'closed':True}
+    return {'content':[{'type':'text','text':'Local viewer operation completed.'}],'structuredContent':result}
+
+def dispatch(store,method,params):
+    if method=='initialize':
+        version=params.get('protocolVersion','2025-11-25'); return {'protocolVersion':version if version in ['2024-11-05','2025-03-26','2025-06-18','2025-11-25'] else '2025-11-25','capabilities':{'tools':{},'resources':{}},'serverInfo':{'name':'agy-office-viewer','version':'0.1.0'}}
+    if method=='ping': return {}
+    if method=='tools/list': return {'tools':TOOLS}
+    if method=='resources/list': return {'resources':[{'uri':URI,'name':'Office Viewer','mimeType':'text/html;profile=mcp-app'}]}
+    if method=='resources/templates/list': return {'resourceTemplates':[]}
+    if method=='resources/read':
+        require(params.get('uri')==URI,'Unknown resource'); return {'contents':[{'uri':URI,'mimeType':'text/html;profile=mcp-app','text':(ROOT/'ui/viewer.html').read_text(encoding='utf-8')}]}
+    if method=='tools/call':
+        try: return call(store,params.get('name'),params.get('arguments',{}))
+        except (ViewerError,ValueError,TypeError,KeyError,OSError,zipfile.BadZipFile,ET.ParseError,csv.Error) as e:
+            return {'isError':True,'content':[{'type':'text','text':str(e)[:400] if isinstance(e,ViewerError) else 'Invalid or unreadable document or request.'}]}
+    raise ViewerError('Unsupported method')
+
+def main():
+    with tempfile.TemporaryDirectory(prefix='agy-office-') as tmp:
+        store=Store(tmp)
+        for line in sys.stdin.buffer:
+            req={}
+            try:
+                require(len(line)<2*1024*1024,'Request too large'); req=json.loads(line)
+                if not isinstance(req,dict) or 'id' not in req: continue
+                out={'jsonrpc':'2.0','id':req['id'],'result':dispatch(store,req.get('method'),req.get('params',{}))}
+            except Exception:
+                out={'jsonrpc':'2.0','id':req.get('id') if isinstance(req,dict) else None,'error':{'code':-32602,'message':'Invalid or unsupported request'}}
+            print(json.dumps(out,ensure_ascii=True),flush=True)
+if __name__=='__main__': main()

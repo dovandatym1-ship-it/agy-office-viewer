@@ -1,0 +1,16 @@
+test_real_documents (test_render.RenderTests.test_real_documents) ... ok
+test_chunk (test_server.ViewerTests.test_chunk) ... ok
+test_csv (test_server.ViewerTests.test_csv) ... ok
+test_mcp (test_server.ViewerTests.test_mcp) ... ok
+test_stdio (test_server.ViewerTests.test_stdio) ... ok
+test_text (test_server.ViewerTests.test_text) ... ok
+test_unsupported (test_server.ViewerTests.test_unsupported) ... ok
+test_xlsx (test_server.ViewerTests.test_xlsx) ... ok
+test_zip_duplicate (test_server.ViewerTests.test_zip_duplicate) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 5.113s
+
+OK
+Browser smoke: passed (mock host, picker, spreadsheet, Ask selection, native resource, tab close)
+Inline JS syntax: passed
