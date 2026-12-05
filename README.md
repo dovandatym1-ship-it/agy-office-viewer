@@ -1,0 +1,69 @@
+# AGY Office Viewer · v0.1.0
+
+Independent, read-only document viewer for Google Antigravity App 2.34+. It uses the documented MCP Apps `file`, `aux_pane`, and `global` entrypoints, not a BYOM modification. No HTTP listener, no remote rendering, no API keys, and no arbitrary file-path reads. Runtime is Python standard library plus installed LibreOffice and Poppler executables. The UI is self-contained HTML.
+
+## macOS installation
+
+Prerequisites: Antigravity App 2.34+, its `agy` CLI, Python 3.10+, Homebrew (for the commands below). Install the local renderers:
+
+```sh
+brew install python poppler
+brew install --cask libreoffice
+```
+
+Unzip the source and enter its directory, then:
+
+```sh
+bash scripts/install-mac.sh
+```
+
+Or manually:
+
+```sh
+python3 -m unittest discover -s tests -v
+agy plugin validate --strict .
+agy plugin install .
+agy plugin list
+```
+
+If an updated build is not visible, restart the MCP server in Customizations > Installed > Office Viewer > MCP. Verify plugin enabled. Open Office Viewer in the Plugins menu or invoke `/office-viewer` in chat (the skill instructs the agent to call `open_office`). Try opening an Office file directly in the workspace. The first enabled file viewer claiming an extension wins. PDFs retain Antigravity's built-in viewer; use Office Viewer's Open files to view PDFs in this plugin. For hosts older than 2.34, UI rendering is not supported. Do not patch host binaries as a workaround.
+
+## Supported functions
+
+| Type | Preview |
+|---|---|
+| DOCX, DOC, ODT | Page image and extractable text via local LibreOffice + Poppler |
+| XLSX | Read-only worksheet grid, tabs, cell address navigation, cached values and formula inspection, in-window merged cells, filter visible rows; optional print-layout preview |
+| CSV | UTF-8 grid, delimiter detection, navigation and visible-row filter |
+| PPTX, PPT, ODP | Slide/page preview via LibreOffice + Poppler |
+| XLS, ODS | Print-layout preview (not an interactive grid) |
+| PDF | Page image and text, zoom, search in batches of 50 pages |
+| TXT, MD | Plain text (not rendered Markdown) |
+
+Multiple tabs (up to eight), manual refresh for host files, zoom, page navigation, text selection and Ctrl/Cmd-click cell selection. Ask selection is an explicit action with confirmation; global/file view hosts may not support sending messages, so use the conversation side pane if needed. Native host file reads have a 10 MiB cap; picker uploads up to 50 MiB if the host permits file selection and tool payloads. No editing, comments, OCR, full workbook recalculation, semantic diff, background indexing, or automatic refresh in this version. Spreadsheet grid does not reproduce number formatting, charts, conditional formatting, or all merged-cell clipping cases. Office page fidelity depends on fonts and LibreOffice; it is not guaranteed identical to Microsoft Office. Large documents or dense cell ranges may be rejected by limits. Encrypted and malformed documents are unsupported.
+
+## Security / privacy
+
+Only explicit host-selected or picker-selected bytes are read. Temporary files are stored in an OS-created private directory, cleaned on normal process exit or closing a tab; idle document handles expire after an hour on the next operation. Hard crashes can leave temporary directories. Original files are never written. Archive expansion and chunk sizes are bounded, XML DTD/entity declarations are rejected for worksheet parsing, and UI uses textContent instead of inserting document HTML. No server-side network calls. Office conversion is explicit (trusted files only), uses a dedicated LibreOffice profile with maximum macro security, and a subprocess timeout. **LibreOffice and Poppler are external parsers, not sandboxed by this plugin**; their behavior (including external links, vulnerabilities, or network access) depends on local configuration. For confidential/untrusted files, use OS sandbox/network restrictions and keep the renderers patched. Selecting Ask selection deliberately sends text to your chosen AI host; the host's data policy applies.
+
+## Tests
+
+```sh
+python3 -m unittest discover -s tests -v
+# Optional real document fixtures:
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements-dev.txt
+python -m unittest discover -s tests -v
+```
+
+Core tests use standard library only; optional renderer integration tests require LibreOffice, Poppler and fixture builders. See `TESTING.md` for the Antigravity acceptance checklist. The real Antigravity host has not been tested in this build environment. Browser host simulation is not a substitute for integration in the app.
+
+## References
+
+- [Antigravity MCP Apps](https://antigravity.google/docs/mcp-apps/)
+- [Build plugins](https://antigravity.google/docs/build-plugins/)
+- [MCP Apps specification](https://github.com/modelcontextprotocol/ext-apps)
+- [LibreOffice](https://www.libreoffice.org/) and [Poppler](https://poppler.freedesktop.org/)
+
+This project is independent, not endorsed by Google or Microsoft. AGY-BYOM is an architectural reference only; no BYOM source code is bundled.
