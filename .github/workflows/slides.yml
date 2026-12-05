@@ -1,0 +1,25 @@
+name: slide-studio
+on: [push, pull_request]
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm install --prefix slides --ignore-scripts --no-audit --no-fund
+      - run: npm test --prefix slides
+      - run: node slides/build.mjs slides/examples/business.json demo.pptx
+      - run: python slides/verify.py demo.pptx slides/examples/business.json
+      - run: sudo apt-get update && sudo apt-get install -y libreoffice poppler-utils fonts-liberation
+      - run: python slides/verify.py demo.pptx slides/examples/business.json --render
+      - uses: actions/upload-artifact@v4
+        with:
+          name: editable-deck-and-rendered-pages
+          path: |
+            demo.pptx
+            qa-output/

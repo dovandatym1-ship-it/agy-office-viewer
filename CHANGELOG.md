@@ -32,3 +32,7 @@
 - Chunked upload, bounded temp storage and read-only original files.
 - Core and renderer integration tests, browser mock smoke test, macOS installer and acceptance checklist.
 - Actual Antigravity host validation pending.
+
+## Optional Slide Studio 0.1.0 (experimental)
+- Schema-first editable PowerPoint generator, 12 layouts, five themes, native chart/table/notes, local image support and geometry/text preflight.
+- Separate Node dependency and CI with package inspection and optional render.

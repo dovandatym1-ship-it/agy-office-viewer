@@ -1,0 +1,179 @@
+{
+  "version": 1,
+  "title": "Hệ thống quản lý nghiệp vụ",
+  "subtitle": "Báo cáo định hướng · dữ liệu minh họa",
+  "theme": "executive",
+  "slides": [
+    {
+      "type": "cover",
+      "title": "Từ dữ liệu đến quyết định",
+      "subtitle": "Định hướng triển khai hệ thống quản lý nghiệp vụ",
+      "notes": "Deck minh họa; không phải số liệu thực."
+    },
+    {
+      "type": "section",
+      "title": "01 · Bối cảnh",
+      "subtitle": "Xác định vấn đề trước khi đề xuất giải pháp"
+    },
+    {
+      "type": "statement",
+      "title": "Thông điệp chính",
+      "statement": "Một nguồn dữ liệu đáng tin cậy giúp rút ngắn vòng phản hồi.",
+      "detail": "Tập trung vào chất lượng dữ liệu và trách nhiệm xử lý."
+    },
+    {
+      "type": "bullets",
+      "title": "Ba ưu tiên triển khai",
+      "items": [
+        "Chuẩn hóa dữ liệu đầu vào",
+        "Theo dõi tiến trình xử lý",
+        "Đánh giá chất lượng sau mỗi giai đoạn"
+      ]
+    },
+    {
+      "type": "compare",
+      "title": "Từ quy trình rời rạc đến liên thông",
+      "left": {
+        "label": "Hiện tại",
+        "items": [
+          "Nhập liệu nhiều lần",
+          "Thông tin phân tán",
+          "Khó theo dõi trách nhiệm"
+        ]
+      },
+      "right": {
+        "label": "Đề xuất",
+        "items": [
+          "Một nguồn dữ liệu",
+          "Lịch sử thao tác rõ ràng",
+          "Chỉ số theo dõi thống nhất"
+        ]
+      }
+    },
+    {
+      "type": "metrics",
+      "title": "Chỉ số mục tiêu minh họa",
+      "items": [
+        {
+          "value": "95%",
+          "detail": "Hồ sơ đủ dữ liệu đầu vào"
+        },
+        {
+          "value": "24h",
+          "detail": "Thời gian phản hồi mục tiêu"
+        },
+        {
+          "value": "3",
+          "detail": "Nhóm vai trò tham gia"
+        }
+      ],
+      "sources": [
+        "Số liệu giả định để minh họa thiết kế."
+      ]
+    },
+    {
+      "type": "timeline",
+      "title": "Lộ trình triển khai",
+      "items": [
+        {
+          "label": "Khảo sát",
+          "detail": "Xác định quy trình và dữ liệu"
+        },
+        {
+          "label": "Thử nghiệm",
+          "detail": "Đo lường trên phạm vi nhỏ"
+        },
+        {
+          "label": "Mở rộng",
+          "detail": "Chuẩn hóa và chuyển giao"
+        }
+      ]
+    },
+    {
+      "type": "process",
+      "title": "Luồng xử lý",
+      "items": [
+        {
+          "label": "Tiếp nhận",
+          "detail": "Ghi nhận dữ liệu"
+        },
+        {
+          "label": "Xác minh",
+          "detail": "Kiểm tra hồ sơ"
+        },
+        {
+          "label": "Phê duyệt",
+          "detail": "Xác nhận kết quả"
+        },
+        {
+          "label": "Theo dõi",
+          "detail": "Đo hiệu quả"
+        }
+      ]
+    },
+    {
+      "type": "chart",
+      "title": "Khối lượng xử lý theo kỳ",
+      "chart": {
+        "kind": "bar",
+        "labels": [
+          "T1",
+          "T2",
+          "T3",
+          "T4"
+        ],
+        "series": [
+          {
+            "name": "Hồ sơ",
+            "values": [
+              20,
+              35,
+              30,
+              48
+            ]
+          }
+        ],
+        "unit": "Hồ sơ",
+        "insight": "Khối lượng tăng trong kỳ cuối."
+      },
+      "sources": [
+        "Dữ liệu giả lập; không sử dụng làm báo cáo thực tế."
+      ]
+    },
+    {
+      "type": "table",
+      "title": "Ma trận trách nhiệm",
+      "headers": [
+        "Vai trò",
+        "Nhiệm vụ",
+        "Kết quả"
+      ],
+      "rows": [
+        [
+          "Cấp xã",
+          "Tiếp nhận",
+          "Hồ sơ"
+        ],
+        [
+          "Cấp tỉnh",
+          "Xác minh",
+          "Kết luận"
+        ],
+        [
+          "Cấp trung ương",
+          "Theo dõi",
+          "Báo cáo"
+        ]
+      ]
+    },
+    {
+      "type": "closing",
+      "title": "Bước tiếp theo",
+      "items": [
+        "Xác nhận phạm vi",
+        "Chốt dữ liệu đầu vào",
+        "Thử nghiệm với người dùng"
+      ]
+    }
+  ]
+}
