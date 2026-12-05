@@ -30,3 +30,4 @@ jobs:
       - run: pip install 'playwright>=1.50,<2'
       - run: python -m playwright install --with-deps chromium
       - run: python tests/browser_smoke.py
+      - run: python tests/browser_edit.py

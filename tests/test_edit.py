@@ -15,6 +15,9 @@ class EditTests(unittest.TestCase):
         with self.assertRaises(ViewerError):replace_run(raw,W,'A & B',' C',require)
         dup=raw.replace(b'</w:p>',b'<w:r><w:t>A &amp; B</w:t></w:r></w:p>')
         with self.assertRaises(ViewerError):replace_run(dup,W,'A & B','C',require)
+    def test_encoding_guard(self):
+        raw=(f'<?xml version="1.0" encoding="ISO-8859-1"?><w:document xmlns:w="{W}"><w:t>Old</w:t></w:document>').encode()
+        with self.assertRaises(ViewerError):replace_run(raw,W,'Old','Mới',require)
     def test_stage_revision_and_package(self):
         raw=archive({'[Content_Types].xml':'<Types/>','word/document.xml':f'<w:document xmlns:w="{W}"><w:body><w:p><w:r><w:t>Old</w:t></w:r></w:p></w:body></w:document>','word/styles.xml':'<styles>unchanged</styles>'})
         with tempfile.TemporaryDirectory() as tmp:

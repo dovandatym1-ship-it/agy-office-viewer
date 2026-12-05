@@ -18,3 +18,5 @@ Advanced Office fidelity, PDF without Poppler, editing and background refresh ar
 - [ ] Concurrent change, cancellation, denied write, unsupported format and failed readback tests.
 - [ ] Open edited package in MS Office/LibreOffice and compare unrelated parts; make backup before use.
 - [ ] Confirm agent planning request never writes until separate approval.
+
+CI includes a mock host editing smoke test; real host write and crash/concurrency behavior remain separate acceptance gates.

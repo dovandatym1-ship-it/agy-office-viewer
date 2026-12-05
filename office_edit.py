@@ -15,7 +15,9 @@ def replace_run(raw,namespace,before,after,require):
     require(before==before.strip() and after==after.strip() and not any(c in before+after for c in '\r\n\t'),'Use a single nonempty text run without edge whitespace')
     require(all(ord(c)>=32 and not 0xD800<=ord(c)<=0xDFFF and ord(c) not in (0xFFFE,0xFFFF) for c in after),'Invalid XML characters')
     require(len(raw)<=8*1024*1024 and b'\x00' not in raw and not re.search(br'<!\s*(?:DOCTYPE|ENTITY)',raw,re.I),'Unsafe or oversized XML')
-    raw.decode('utf-8-sig') # fail closed on non-UTF8
+    decoded=raw.decode('utf-8-sig')
+    declaration=re.match(r'<\?xml\s+[^?]*\bencoding\s*=\s*["']([^"']+)["']',decoded,re.I)
+    require(not declaration or declaration[1].lower() in ('utf-8','utf8'),'Only UTF-8 XML text runs can be edited')
     p=expat.ParserCreate(namespace_separator='|'); stack=[]; matches=[]; target=namespace+'|t'
     def start(name,attrs):
         idx=p.CurrentByteIndex
