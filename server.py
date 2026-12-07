@@ -16,6 +16,7 @@ URI = 'ui://agy-office-viewer/viewer.html'
 EXTS = ['.docx','.xlsx','.pptx','.doc','.xls','.ppt','.odt','.ods','.odp','.csv','.pdf','.txt','.md']
 MAX_FILE = 250*1024*1024
 MAX_CHUNK = 192*1024
+MAX_UPLOAD_CHUNK = 384*1024
 MAX_DOCS = 8
 MAX_SESSION_INPUT = 512*1024*1024
 TTL = 3600
@@ -165,8 +166,8 @@ class Store:
     def chunk(self,key,offset,data):
         d=self.get(key,False); require(not d['ready'],'Upload already complete')
         integer(offset,0,d['size']); require(offset==d['offset'],'Unexpected upload offset')
-        require(isinstance(data,str) and len(data)<=4*((MAX_CHUNK+2)//3),'Chunk too large')
-        raw=base64.b64decode(data,validate=True); require(0<len(raw)<=MAX_CHUNK and offset+len(raw)<=d['size'],'Invalid chunk size')
+        require(isinstance(data,str) and len(data)<=4*((MAX_UPLOAD_CHUNK+2)//3),'Chunk too large')
+        raw=base64.b64decode(data,validate=True); require(0<len(raw)<=MAX_UPLOAD_CHUNK and offset+len(raw)<=d['size'],'Invalid chunk size')
         with d['path'].open('ab') as f: f.write(raw)
         d['offset']+=len(raw); return {'offset':d['offset']}
     def finish(self,key):
@@ -214,7 +215,7 @@ class Store:
         d['allowed_assets']=assets
         return result
     def limits(self):
-        return {'maxFile':MAX_FILE,'maxSession':MAX_SESSION_INPUT,'maxImage':media.MAX_IMAGE,'workspaceEnabled':bool(self.workspace),'hostFileLimit':edit.MAX_HOST}
+        return {'maxFile':MAX_FILE,'uploadChunk':MAX_UPLOAD_CHUNK,'maxSession':MAX_SESSION_INPUT,'maxImage':media.MAX_IMAGE,'workspaceEnabled':bool(self.workspace),'hostFileLimit':edit.MAX_HOST}
 
     def open_workspace(self,relative):
         return workspace_bridge.snapshot(self.workspace,relative,self,require)
