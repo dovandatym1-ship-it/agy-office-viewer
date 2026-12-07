@@ -27,3 +27,14 @@ class OtherHTMLTests(unittest.TestCase):
     def test_pptx(self):
         parts={'[Content_Types].xml':'<Types/>','ppt/presentation.xml':f'<p:presentation xmlns:p="{P}" xmlns:r="{R}"><p:sldIdLst><p:sldId r:id="r"/></p:sldIdLst></p:presentation>','ppt/_rels/presentation.xml.rels':f'<Relationships><Relationship Id="r" Type="{R}/slide" Target="slides/slide1.xml"/></Relationships>','ppt/slides/slide1.xml':f'<p:sld xmlns:p="{P}" xmlns:a="{A}"><p:sp><p:txBody><a:p><a:r><a:rPr b="1"/><a:t>Old text</a:t></a:r></a:p></p:txBody></p:sp></p:sld>','ppt/slideMasters/slideMaster1.xml':'<master>unchanged</master>'}
         self.roundtrip('a.pptx',archive(parts),b'>Old text</span>',b'>New text</span>','ppt/slides/slide1.xml',{'ppt/slideMasters/slideMaster1.xml':b'<master>unchanged</master>'},b'<a:rPr b="1"/><a:t>New text</a:t>')
+
+    def test_workbook_protection(self):
+        from server import safe_zip,xml,require
+        from html_studio import project,digest
+        X='http://schemas.openxmlformats.org/spreadsheetml/2006/main'
+        with tempfile.TemporaryDirectory() as tmp:
+            for attrs,editable in [('',True),(' lockStructure="1"',False)]:
+                raw=archive({'[Content_Types].xml':'<Types/>','xl/workbook.xml':f'<workbook xmlns="{X}" xmlns:r="{R}"><workbookProtection{attrs}/><sheets><sheet name="A" r:id="r"/></sheets></workbook>','xl/_rels/workbook.xml.rels':f'<Relationships><Relationship Id="r" Type="{R}/worksheet" Target="worksheets/sheet1.xml"/></Relationships>','xl/worksheets/sheet1.xml':f'<worksheet xmlns="{X}"><sheetData><row r="1"><c r="A1"><v>25</v></c></row></sheetData></worksheet>'})
+                p=Path(tmp)/'a.xlsx';p.write_bytes(raw)
+                with safe_zip(p) as z:_,mapping=project(z,'xlsx',digest(p),xml,require)
+                self.assertEqual(bool(mapping['targets']),editable)

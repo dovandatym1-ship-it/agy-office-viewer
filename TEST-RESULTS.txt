@@ -1,1 +1,1 @@
-Independent HTML Studio RC1: first commit failed obsolete identity assertion; corrected in 9a8f436. Core for 9a8f436 passed. Latest integration tests pending. Real Antigravity not verified.
+HTML Studio RC1: 116e933 core passed (40 tests, 2 optional skipped); real package test passed DOCX/PPTX but found inactive empty workbookProtection element incorrectly blocked XLSX editing. Corrected and regression test added. Latest full CI and real host acceptance pending.

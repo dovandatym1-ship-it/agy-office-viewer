@@ -65,7 +65,9 @@ def model(z,fmt,revision,read_xml,require):
             targets[key]={'before':text,'part':path,'ns':ns,'local':local,'ordinal':ordinal,'kind':kind}
     if fmt=='xlsx':
         workbook,sheets=sheet_parts(z,read_xml,require)
-        writable=writable and workbook.find(tag(X,'workbookProtection')) is None
+        protection=workbook.find(tag(X,'workbookProtection'))
+        # Some producers (including openpyxl) emit an empty, inactive element.
+        writable=writable and (protection is None or (not protection.attrib and not len(protection) and not (protection.text or '').strip()))
         strings=[]
         if 'xl/sharedStrings.xml' in z.namelist():
             sr=part(z,'xl/sharedStrings.xml',read_xml,require)
