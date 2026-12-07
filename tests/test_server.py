@@ -34,7 +34,7 @@ class ViewerTests(unittest.TestCase):
     def test_mcp(self):
         tools=dispatch(self.store,'tools/list',{})['tools']; file=next(t for t in tools if t['name']=='view_file'); self.assertIn('.xlsx',file['_meta']['com.google.antigravity/ui']['entrypoints'][0]['extensions']); self.assertIn('ui/initialize',dispatch(self.store,'resources/read',{'uri':URI})['contents'][0]['text']); self.assertTrue(dispatch(self.store,'tools/call',{'name':'begin','arguments':{'name':'x.exe','size':1}})['isError'])
     def test_stdio(self):
-        p=subprocess.run([sys.executable,str(Path(__file__).resolve().parents[1]/'server.py')],input=json.dumps({'jsonrpc':'2.0','id':1,'method':'initialize','params':{'protocolVersion':'2025-11-25'}})+'\n',capture_output=True,text=True,check=True); self.assertEqual(json.loads(p.stdout)['result']['serverInfo']['name'],'agy-office-viewer')
+        p=subprocess.run([sys.executable,str(Path(__file__).resolve().parents[1]/'server.py')],input=json.dumps({'jsonrpc':'2.0','id':1,'method':'initialize','params':{'protocolVersion':'2025-11-25'}})+'\n',capture_output=True,text=True,check=True); self.assertEqual(json.loads(p.stdout)['result']['serverInfo']['name'],'agy-office-html-studio')
     def test_zip_duplicate(self):
         import io, warnings
         b=io.BytesIO()

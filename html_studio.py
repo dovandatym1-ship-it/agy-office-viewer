@@ -115,8 +115,19 @@ def changes_from_html(original,edited,require):
     require(0<len(changes)<=word_inline.MAX_EDITS,'No edits or too many changes (max 100)')
     return changes
 
-def export_folder(z,revision,out,read_xml,require):
-    html,mapping=build(z,revision,read_xml,require)
+def project(z,fmt,revision,read_xml,require):
+    if fmt=='docx':return build(z,revision,read_xml,require)
+    import other_html
+    html,mapping,_=other_html.model(z,fmt,revision,read_xml,require)
+    return html,mapping
+
+def apply_to(z,fmt,revision,edits,read_xml,require,out,max_size):
+    if fmt=='docx':return word_inline.patch_to(z,edits,read_xml,require,out,max_size)
+    import other_html
+    return other_html.patch_to(z,fmt,revision,edits,read_xml,require,out,max_size)
+
+def export_folder(z,revision,out,read_xml,require,fmt='docx'):
+    html,mapping=project(z,fmt,revision,read_xml,require)
     out.mkdir(mode=0o700);created=True
     try:
         (out/'assets').mkdir()
@@ -134,10 +145,10 @@ def main():
     p=argparse.ArgumentParser(description=__doc__);sub=p.add_subparsers(dest='action',required=True)
     ex=sub.add_parser('export');ex.add_argument('source',type=Path);ex.add_argument('folder',type=Path)
     ap=sub.add_parser('apply');ap.add_argument('source',type=Path);ap.add_argument('html',type=Path);ap.add_argument('output',type=Path)
-    a=p.parse_args();require(a.source.suffix.lower()=='.docx','DOCX required')
+    a=p.parse_args();fmt=a.source.suffix.lower().lstrip('.');require(fmt in ('docx','xlsx','pptx'),'DOCX, XLSX or PPTX required')
     # Snapshot first: mapping and output must refer to identical bytes, not a changing source.
     with tempfile.TemporaryDirectory(prefix='agy-html-cli-') as tmp:
-        snap=Path(tmp)/'source.docx';require(0<a.source.stat().st_size<=MAX_FILE,'Invalid source size')
+        snap=Path(tmp)/('source.'+fmt);require(0<a.source.stat().st_size<=MAX_FILE,'Invalid source size')
         with a.source.open('rb') as src,snap.open('wb') as dst:
             total=0
             for chunk in iter(lambda:src.read(1024*1024),b''):
@@ -146,14 +157,14 @@ def main():
         require(digest(a.source)==revision,'Source changed during snapshot')
         with safe_zip(snap) as z:
             if a.action=='export':
-                print(json.dumps(export_folder(z,revision,a.folder,xml,require)));return
-            require(a.output.suffix.lower()=='.docx','Output must be DOCX')
+                print(json.dumps(export_folder(z,revision,a.folder,xml,require,fmt)));return
+            require(a.output.suffix.lower()=='.'+fmt,'Output format must match original')
             require(a.html.stat().st_size<=MAX_HTML,'HTML exceeds limit')
-            original,_=build(z,revision,xml,require)
+            original,_=project(z,fmt,revision,xml,require)
             edits=changes_from_html(original,a.html.read_bytes(),require)
-            fd,temp=tempfile.mkstemp(prefix='.agy-html-',suffix='.docx',dir=a.output.parent);os.close(fd);stage=Path(temp)
+            fd,temp=tempfile.mkstemp(prefix='.agy-html-',suffix='.'+fmt,dir=a.output.parent);os.close(fd);stage=Path(temp)
             try:
-                word_inline.patch_to(z,edits,xml,require,stage,MAX_FILE)
+                apply_to(z,fmt,revision,edits,xml,require,stage,MAX_FILE)
                 require(digest(a.source)==revision,'Source changed before publish')
                 os.link(stage,a.output) # never overwrite
             finally:stage.unlink(missing_ok=True)

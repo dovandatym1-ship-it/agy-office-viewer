@@ -29,9 +29,26 @@ function tabs(){const bar=$('tabs');bar.replaceChildren();for(const d of docs.va
 function toolbar(...children){
   const d=docs.get(active);if(d){
     children.push(button('Agent edit plan',()=>agentPlan(d)));
+    if(/\.(xlsx|pptx)$/i.test(d.name)&&limits.workspaceEnabled)children.push(button('HTML roundtrip',()=>otherHtml(d)));
     if(canEdit(d)&&d.kind!=='word')children.push(button('Replace text',()=>editDialog(d)));
   }
   $('tools').replaceChildren(...children)
+}
+function otherHtml(d){
+  const panel=element('section');panel.className='edit-box';
+  const input=element('textarea');input.setAttribute('aria-label','Edited Office HTML');input.placeholder='Paste edited index.html';
+  panel.append(element('p','Export HTML + assets, edit mapped text/numeric values only, then save a new Office copy. Formulas and layout are not editable in this mode. Recalculate Excel in Office after changing values.'),button('Export HTML package',async()=>{
+    const name=prompt('New HTML ZIP name',d.name+'.htmlstudio.zip');if(!name||!confirm('Export local document HTML and assets?'))return;
+    const r=await call('export_html',{key:d.id,name});status('Exported '+r.name+' · '+r.targets+' editable anchors')
+  }),input,button('Review and save Office copy',async()=>{
+    if(active!==d.id||!limits.workspaceEnabled)throw Error('Document changed');
+    if(input.value.length>500000)throw Error('Use CLI for larger HTML');
+    const r=await call('html_changes',{key:d.id,html:input.value});
+    const name=prompt('New Office file name',d.name.replace(/(\.[^.]+)$/,'-edited$1'));
+    const summary=r.changes.slice(0,5).map(c=>c.before.slice(0,80)+' → '+c.after.slice(0,80)).join('\n');
+    if(!name||!confirm('Save '+r.changes.length+' changes as '+name+'? Original unchanged.\n'+summary))return;
+    const result=await call('save_word_copy',{key:d.id,revision:d.snapshotRevision,changes:r.changes,name});status('Saved new Office copy: '+result.name)
+  }));$('results').replaceChildren(panel)
 }
 function canEdit(d){return Boolean(d.mode==='native'&&d.source?.resourceUri?.startsWith('antigravity-file://')&&d.revision&&hostContext['com.google.antigravity/resources']?.write&&globalThis.crypto?.subtle)}
 async function digestBytes(bytes){return [...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(x=>x.toString(16).padStart(2,'0')).join('')}

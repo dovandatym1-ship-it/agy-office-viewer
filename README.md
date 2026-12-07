@@ -22,3 +22,6 @@ Requires Python and agy CLI. Disable old Office Viewer file handler if host conf
 
 ## Safety and limitations
 No general filesystem write capability, no arbitrary path/URL endpoints. Backend publishes only new basename outputs to explicitly configured root, no symlink traversal or overwrite. Host writes require explicit confirmation, revision check before write and readback; host lacks documented atomic CAS. Browser mock is not real host acceptance. No stable release tag yet. Drafts live in tab and can be lost on host close. Image message support depends on host/model. The plugin is not a full Office editor.
+
+### XLSX/PPTX semantic HTML roundtrip (limited)
+The same CLI export/apply accepts .xlsx and .pptx and produces a new file with the same extension. With configured workspace, their viewer toolbar offers HTML roundtrip. XLSX supports existing numeric values (15 significant digits) and simple inline strings, not formulas/shared strings/row insertion. Cached dependent formulas remain stale until recalculation in Office. PPTX supports explicit simple drawing text runs, with local picture export; layouts, charts and masters are preserved in the source package, not editable through this HTML projection. All other fields are read-only. Full direct editing and exact HTML rendering remain unimplemented.

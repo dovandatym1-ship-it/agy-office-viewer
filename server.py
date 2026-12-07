@@ -245,23 +245,23 @@ class Store:
         return {'blocks':items,'next':end if end<len(blocks) else None,'total':len(blocks),'writable':d['word_writable']}
 
     def save_word_copy(self,key,revision,changes,name):
-        d=self.get(key);require(d['ext']=='.docx' and self.workspace,'DOCX workspace export is disabled')
-        require(isinstance(name,str) and name.lower().endswith('.docx'),'Output must end in .docx')
+        d=self.get(key);require(d['ext'] in ('.docx','.xlsx','.pptx') and self.workspace,'Office workspace export is disabled')
+        require(isinstance(name,str) and name.lower().endswith(d['ext']),'Output must match original Office extension')
         require(isinstance(revision,str) and revision==html_studio.digest(d['path']),'Snapshot revision mismatch')
-        stage=d['dir']/'save-copy.docx'
+        stage=d['dir']/('save-copy'+d['ext'])
         try:
-            with safe_zip(d['path']) as z:word_inline.patch_to(z,changes,xml,require,stage,MAX_FILE)
+            with safe_zip(d['path']) as z:html_studio.apply_to(z,d['ext'][1:],revision,changes,xml,require,stage,MAX_FILE)
             result=workspace_bridge.publish(self.workspace,name,stage,require)
             return {'name':result,'revision':html_studio.digest(stage),'count':len(changes)}
         finally:stage.unlink(missing_ok=True)
 
     def export_html(self,key,name):
-        d=self.get(key);require(d['ext']=='.docx' and self.workspace,'DOCX HTML export requires configured workspace')
+        d=self.get(key);require(d['ext'] in ('.docx','.xlsx','.pptx') and self.workspace,'Office HTML export requires configured workspace')
         require(isinstance(name,str) and name.lower().endswith('.zip'),'HTML package must end in .zip')
         stage=d['dir']/'html-export.zip'
         try:
             with safe_zip(d['path']) as z:
-                html,mapping=html_studio.build(z,html_studio.digest(d['path']),xml,require)
+                html,mapping=html_studio.project(z,d['ext'][1:],html_studio.digest(d['path']),xml,require)
                 with zipfile.ZipFile(stage,'w',compression=zipfile.ZIP_DEFLATED) as output:
                     output.writestr('index.html',html)
                     output.writestr('mapping.json',json.dumps(mapping,ensure_ascii=False,indent=2))
@@ -271,9 +271,9 @@ class Store:
         finally:stage.unlink(missing_ok=True)
 
     def html_changes(self,key,html):
-        d=self.get(key);require(d['ext']=='.docx','DOCX required')
+        d=self.get(key);require(d['ext'] in ('.docx','.xlsx','.pptx'),'Office OOXML required')
         require(isinstance(html,str) and len(html)<=html_studio.MAX_HTML,'HTML exceeds limit')
-        with safe_zip(d['path']) as z:original,_=html_studio.build(z,html_studio.digest(d['path']),xml,require)
+        with safe_zip(d['path']) as z:original,_=html_studio.project(z,d['ext'][1:],html_studio.digest(d['path']),xml,require)
         return {'changes':html_studio.changes_from_html(original,html.encode('utf-8'),require)}
 
     def prepare_word_edits(self,key,revision,changes):

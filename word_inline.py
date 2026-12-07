@@ -48,10 +48,10 @@ def targets(root):
             out[str(i)]={'paragraph':p,'text':text,'nodes':[ordinals[id(t)] for t in nodes],'lengths':[len(t.text or '') for t in nodes],'spaces':[t.get(SPACE)=='preserve' for t in nodes]}
     return out
 
-def byte_ranges(raw,require):
+def byte_ranges(raw,require,namespace=W,local='t'):
     require(len(raw)<=8*1024*1024 and b'\x00' not in raw and not re.search(br'<!\s*(?:DOCTYPE|ENTITY)',raw,re.I),'Unsafe or oversized XML')
     raw.decode('utf-8-sig')
-    p=expat.ParserCreate(namespace_separator='|'); stack=[]; ranges=[]; target=W+'|t'
+    p=expat.ParserCreate(namespace_separator='|'); stack=[]; ranges=[]; target=namespace+'|'+local
     def start(name,attrs):
         n=None
         if name==target:n=len(ranges);ranges.append(None)

@@ -10,3 +10,5 @@ Export HTML package xuất ZIP có index.html, mapping.json, assets. Agent chỉ
 Giữ file nguồn không đổi, kiểm tra SHA-256; chỉ lưu thay đổi đã ánh xạ vào XML Word, giữ nguyên các phần còn lại. Không chuyển HTML tùy ý thành Office đầy đủ. Excel xem/tra cứu, PPTX chỉnh text run giới hạn, Slide Studio tạo PPTX native; ONLYOFFICE chưa nhúng.
 
 Hạn mức file 250 MiB, tổng 512 MiB, ảnh 16 MiB/32 MP; giới hạn native host vẫn 10 MiB. Cài bằng bash scripts/install-mac.sh. Tắt handler plugin cũ nếu xung đột. Chưa nghiệm thu Antigravity thật; xem RELEASE-GATE.md.
+
+XLSX/PPTX: nút HTML roundtrip và CLI hỗ trợ xuất HTML rồi lưu bản Office mới cùng đuôi gốc. Excel sửa giá trị số/chuỗi inline đơn giản, không sửa công thức hoặc shared strings; cần tính lại công thức trong Office. PowerPoint sửa text run tường minh, giữ master/shape khác; chưa sửa layout trực tiếp qua HTML.

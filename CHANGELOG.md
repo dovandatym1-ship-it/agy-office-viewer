@@ -53,3 +53,5 @@
 ## Optional Slide Studio 0.1.0 (experimental)
 - Schema-first editable PowerPoint generator, 12 layouts, five themes, native chart/table/notes, local image support and geometry/text preflight.
 - Separate Node dependency and CI with package inspection and optional render.
+
+- Extend bounded HTML export/import and new-copy save to existing XLSX numeric/inline cells and PPTX explicit text runs, preserving formulas/masters. Dependent Excel caches are not recalculated.
