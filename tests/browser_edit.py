@@ -39,7 +39,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     def replace(before,after):
         f.get_by_role('button',name='Edit document',exact=True).click()
         p=f.locator('.word-flow [contenteditable="plaintext-only"]').filter(has_text=before);p.wait_for();p.fill(after)
-        p.press('Control+s')
+        f.locator('.word-flow [contenteditable="plaintext-only"]').filter(has_text=after).press('Control+s')
     replace('Old','New')
     f.locator('#status').filter(has_text='Saved and verified host file').wait_for()
     assert len(writes)==1
