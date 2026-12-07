@@ -13,7 +13,7 @@ def fixture(text):
     return archive({'[Content_Types].xml':'<Types/>','word/document.xml':f'<w:document xmlns:w="{W}"><w:body><w:p><w:r><w:t>{text}</w:t></w:r></w:p></w:body></w:document>','word/styles.xml':'<styles>unchanged</styles>'})
 
 with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
-    store=Store(tmp); source=[fixture('Old')]; writes=[]; messages=[];errors=[]
+    store=Store(tmp); workspace=Path(tmp)/'workspace';workspace.mkdir();store.workspace=str(workspace); source=[fixture('Old')]; writes=[]; messages=[];errors=[]
     browser=pw.chromium.launch(executable_path='/usr/bin/chromium' if Path('/usr/bin/chromium').exists() else None,args=['--no-sandbox'])
     page=browser.new_page(viewport={'width':1050,'height':750})
     page.route('https://mock.invalid/**',lambda route:route.fulfill(status=200,content_type='text/html',body='<html><body></body></html>'))
@@ -45,10 +45,22 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     assert len(writes)==1
     with zipfile.ZipFile(io.BytesIO(source[0])) as z:
         assert b'>New<' in z.read('word/document.xml') and z.read('word/styles.xml')==b'<styles>unchanged</styles>'
+    # Export real HTML from the viewer, modify mapped text, review and save to original DOCX.
+    # Export directly via store for deterministic filename, then exercise viewer review and native save.
+    key=next(iter(store.docs));store.export_html(key,'projection.zip')
+    with zipfile.ZipFile(workspace/'projection.zip') as z:edited=z.read('index.html').decode().replace('>New</p>','>HTML edited</p>')
+    f.get_by_role('button',name='Review edited HTML').click()
+    f.get_by_role('textbox',name='Edited HTML',exact=True).fill(edited)
+    f.get_by_role('button',name='Validate HTML edits').click()
+    f.locator('.word-flow [contenteditable="plaintext-only"]').filter(has_text='HTML edited').wait_for()
+    f.get_by_role('button',name='Save changes',exact=True).click()
+    f.locator('#status').filter(has_text='Saved and verified host file').wait_for()
+    assert len(writes)==2
+    with zipfile.ZipFile(io.BytesIO(source[0])) as z:assert b'>HTML edited<' in z.read('word/document.xml')
     external=fixture('External');source[0]=external
-    replace('New','Bad')
+    replace('HTML edited','Bad')
     f.locator('#status').filter(has_text='File changed since opening').wait_for()
-    assert len(writes)==1 and source[0]==external
+    assert len(writes)==2 and source[0]==external
     assert not errors,errors
     browser.close()
 print('Browser edit smoke: host write/readback, agent plan and stale revision passed')

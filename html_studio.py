@@ -161,7 +161,8 @@ def main():
             require(a.output.suffix.lower()=='.'+fmt,'Output format must match original')
             require(a.html.stat().st_size<=MAX_HTML,'HTML exceeds limit')
             original,_=project(z,fmt,revision,xml,require)
-            edits=changes_from_html(original,a.html.read_bytes(),require)
+            with a.html.open('rb') as stream:edited=stream.read(MAX_HTML+1)
+            edits=changes_from_html(original,edited,require)
             fd,temp=tempfile.mkstemp(prefix='.agy-html-',suffix='.'+fmt,dir=a.output.parent);os.close(fd);stage=Path(temp)
             try:
                 apply_to(z,fmt,revision,edits,xml,require,stage,MAX_FILE)

@@ -273,8 +273,17 @@ class Store:
     def html_changes(self,key,html):
         d=self.get(key);require(d['ext'] in ('.docx','.xlsx','.pptx'),'Office OOXML required')
         require(isinstance(html,str) and len(html)<=html_studio.MAX_HTML,'HTML exceeds limit')
-        with safe_zip(d['path']) as z:original,_=html_studio.project(z,d['ext'][1:],html_studio.digest(d['path']),xml,require)
-        return {'changes':html_studio.changes_from_html(original,html.encode('utf-8'),require)}
+        revision=html_studio.digest(d['path'])
+        with safe_zip(d['path']) as z:
+            original,_=html_studio.project(z,d['ext'][1:],revision,xml,require)
+            changes=html_studio.changes_from_html(original,html.encode('utf-8'),require)
+            if d['ext']=='.docx':word_inline.patched_xml(z,changes,xml,require)
+            else:
+                stage=d['dir']/('review'+d['ext'])
+                try:html_studio.apply_to(z,d['ext'][1:],revision,changes,xml,require,stage,MAX_FILE)
+                finally:stage.unlink(missing_ok=True)
+        require(len(json.dumps(changes,ensure_ascii=True))<=650000,'Too many changes for one review; use CLI')
+        return {'changes':changes}
 
     def prepare_word_edits(self,key,revision,changes):
         d=self.get(key);require(d['ext']=='.docx' and d['size']<=edit.MAX_HOST,'Unsupported editable file')

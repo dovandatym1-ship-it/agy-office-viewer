@@ -7,7 +7,7 @@ Export HTML package xuất ZIP có index.html, mapping.json, assets. Agent chỉ
     python3 html_studio.py export source.docx new-html-folder
     python3 html_studio.py apply source.docx new-html-folder/index.html edited.docx
 
-Giữ file nguồn không đổi, kiểm tra SHA-256; chỉ lưu thay đổi đã ánh xạ vào XML Word, giữ nguyên các phần còn lại. Không chuyển HTML tùy ý thành Office đầy đủ. Excel xem/tra cứu, PPTX chỉnh text run giới hạn, Slide Studio tạo PPTX native; ONLYOFFICE chưa nhúng.
+Giữ file nguồn không đổi, kiểm tra SHA-256; chỉ lưu thay đổi đã ánh xạ vào XML Word, giữ nguyên các phần còn lại. Không chuyển HTML tùy ý thành Office đầy đủ. Sửa file nguồn index.html bằng Agent/editor; thay đổi contenteditable trong trình duyệt thông thường không tự ghi vào file HTML. Excel/PPTX xem và round-trip HTML trong phạm vi giới hạn, Slide Studio tạo PPTX native; ONLYOFFICE chưa nhúng.
 
 Hạn mức file 250 MiB, tổng 512 MiB, ảnh 16 MiB/32 MP; giới hạn native host vẫn 10 MiB. Cài bằng bash scripts/install-mac.sh. Tắt handler plugin cũ nếu xung đột. Chưa nghiệm thu Antigravity thật; xem RELEASE-GATE.md.
 

@@ -1,5 +1,5 @@
 ---
-name: slide-studio
+name: office-html-slide-studio
 description: Create professional editable PPTX presentations from a brief, documents, spreadsheet data or an approved outline using the optional local AGY Slide Studio engine. Use when the user asks to generate a presentation or PowerPoint deck.
 ---
 # Slide Studio

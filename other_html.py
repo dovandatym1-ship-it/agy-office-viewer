@@ -100,6 +100,7 @@ def model(z,fmt,revision,read_xml,require):
         pres=part(z,'ppt/presentation.xml',read_xml,require)
         writable=writable and pres.find(tag(native.P,'modifyVerifier')) is None
         paths=native.slides(z,read_xml,require)
+        require(len(set(paths))==len(paths),'Duplicate slide relationship targets')
         for si,path in enumerate(paths):
             slide=part(z,path,read_xml,require);add(main,'h2','Slide '+str(si+1))
             ordinals={id(e):i for i,e in enumerate(slide.iter(tag(native.A,'t')))}
@@ -162,7 +163,9 @@ def patch_to(z,fmt,revision,changes,read_xml,require,out,max_size):
             arr=ranges[k];n=t['ordinal']
             require(n<len(arr) and arr[n] is not None,'Unsupported XML token')
             x,y=arr[n];patches.append((x,y,escape(a).encode('utf-8')))
-        for x,y,a in sorted(patches,reverse=True):raw=raw[:x]+a+raw[y:]
+        previous=len(raw)
+        for x,y,a in sorted(patches,reverse=True):
+            require(0<=x<y<=previous,'Overlapping XML edits');raw=raw[:x]+a+raw[y:];previous=x
         ET.fromstring(raw);changed[path]=raw
     names=z.namelist()
     with zipfile.ZipFile(out,'w') as dest:
