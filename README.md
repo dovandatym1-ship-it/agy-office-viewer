@@ -1,4 +1,4 @@
-# AGY Office HTML Studio 1.0.0-rc.2
+# AGY Office HTML Studio 1.0.0-rc.3
 
 Independent Antigravity plugin derived from Office Bridge RC5, with a separate plugin ID and MCP server. Do not enable both file handlers at once until host behavior is verified.
 
@@ -28,3 +28,6 @@ The same CLI export/apply accepts .xlsx and .pptx and produces a new file with t
 
 ## Click-to-preview (RC2)
 Use Antigravity App v2.34.0 or later. Disable competing Office file handlers: Google specifies that the first enabled server claiming an extension wins. Reopen existing file tabs after installing. Clicking a generated .docx/.xlsx/.pptx link should invoke the registered native file entrypoint and render directly, without exporting HTML. A readiness gate buffers early tool-input notifications; repeated identical URIs reuse the open session. Word supports Ctrl/Cmd+S in the iframe. On focus/visibility changes, at most one native source digest check per 15 seconds; clean documents refresh when changed, dirty drafts remain and show conflict. This is focus-based, not a filesystem watcher. Host write remains 10 MiB and non-atomic. Source refresh stages a replacement snapshot before closing the previous one. Optional open_office(relative) is user-confirmed and requires the configured workspace. Real host validation remains mandatory.
+
+## draw.io / diagrams.net (RC3)
+Click .drawio or .dio files to open the same native viewer; picker and scoped workspace also work. Read-only offline semantic SVG rendering, multiple pages, zoom/fit, select and find labels, consent-based Ask selection, source refresh. Supports plain mxGraphModel, mxfile with XML or raw-DEFLATE/base64 pages, nested groups, visible layers, basic shapes/swimlanes and explicit connector waypoints. No generic XML handler. No external assets, source HTML, scripts or links executed. Some stencil shapes, exact routing, text wrapping, images, rotations and advanced styles are approximated or omitted. Limits: native host 10 MiB, backend/picker draw.io 32 MiB, 100 pages, 8 MiB decoded compressed page, 3000 cells/page, 650 kB scene response. Not a full diagrams.net renderer/editor; source never rewritten. Official full-fidelity renderer or Desktop CLI remains optional research; see DRAWIO.md.

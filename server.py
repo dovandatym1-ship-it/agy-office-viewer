@@ -10,11 +10,12 @@ import office_edit as edit
 import word_inline
 import workspace_bridge
 import html_studio
+import drawio_preview as diagram
 from xml.parsers.expat import ExpatError
 
 ROOT = Path(__file__).resolve().parent
 URI = 'ui://agy-office-html-studio/viewer.html'
-EXTS = ['.docx','.xlsx','.pptx','.doc','.xls','.ppt','.odt','.ods','.odp','.csv','.pdf','.txt','.md']
+EXTS = ['.docx','.xlsx','.pptx','.doc','.xls','.ppt','.odt','.ods','.odp','.csv','.pdf','.txt','.md','.drawio','.dio']
 MAX_FILE = 250*1024*1024
 MAX_CHUNK = 192*1024
 MAX_UPLOAD_CHUNK = 384*1024
@@ -183,8 +184,15 @@ class Store:
         elif ext in ['.docx','.pptx']: meta={'mode':'native','kind':'word' if ext=='.docx' else 'slides'}
         elif ext in ['.txt','.md']: meta={'mode':'text'}
         elif ext=='.pdf': meta={'mode':'pdf'}
+        elif ext in ('.drawio','.dio'):
+            pages=diagram.pages(p,require);meta={'mode':'diagram','diagramPages':[name for name,_ in pages]}
         else: meta={'mode':'office'}
         revision=html_studio.digest(p);d['ready']=True; return {'name':d['name'],'revision':revision if d['size']<=edit.MAX_HOST else None,'snapshotRevision':revision,**meta}
+    def diagram_page(self,key,index):
+        d=self.get(key);require(d['ext'] in ('.drawio','.dio'),'Not a draw.io file')
+        pages=diagram.pages(d['path'],require);integer(index,0,len(pages)-1)
+        return diagram.scene(diagram.decode(pages[index][1],require),require)
+
     def native(self,key,index,start):
         d=self.get(key); require(d['ext'] in ['.docx','.pptx'],'No quick preview for this format')
         integer(index,0,499); integer(start,0,native.MAX_BLOCKS)
@@ -450,6 +458,7 @@ APP={'ui':{'visibility':['app']}}
 def ui_meta(entries): return {'ui':{'resourceUri':URI},'com.google.antigravity/ui':{'entrypoints':entries}}
 TOOLS=[tool('open_office','Open Office HTML Studio. Optionally preview an explicitly requested relative Office path inside the configured workspace; otherwise the user chooses a file.',{'relative':S},meta=ui_meta([{'type':'aux_pane','title':'Office HTML Studio'},{'type':'global','title':'Office HTML Studio'}])),tool('view_file','Open a host-selected Office file.',{'file':{'type':'object','properties':{'name':S,'resourceUri':S},'required':['name','resourceUri']}},['file'],ui_meta([{'type':'file','title':'Office HTML Studio','extensions':[e for e in EXTS if e not in ['.pdf','.txt','.md']]}]))]
 SPECS={
+'diagram_page':({'key':S,'index':I},['key','index']),
 'save_word_copy':({'key':S,'revision':S,'changes':{'type':'array','maxItems':100},'name':S},['key','revision','changes','name']), 'export_html':({'key':S,'name':S},['key','name']), 'html_changes':({'key':S,'html':S},['key','html']), 'limits':({},[]), 'open_workspace':({'relative':S},['relative']), 'image_info':({'key':S,'path':S},['key','path']), 'image_chunk':({'key':S,'path':S,'offset':I},['key','path','offset']), 'word_find':({'key':S,'query':S},['key','query']),
 'word_flow':({'key':S,'start':I},['key','start']), 'prepare_word_edits':({'key':S,'revision':S,'changes':{'type':'array','minItems':1,'maxItems':100,'items':{'type':'object','properties':{'id':S,'before':S,'after':S},'required':['id','before','after'],'additionalProperties':False}}},['key','revision','changes']), 'prepare_edit':({'key':S,'index':I,'before':S,'after':S,'revision':S},['key','index','before','after','revision']), 'edit_chunk':({'key':S,'token':S,'offset':I},['key','token','offset']), 'discard_edit':({'key':S,'token':S},['key','token']), 'asset':({'key':S,'path':S},['key','path']), 'native_find':({'key':S,'query':S,'start':I},['key','query','start']), 'native':({'key':S,'index':I,'start':I},['key','index','start']), 'begin':({'name':S,'size':I},['name','size']), 'chunk':({'key':S,'offset':I,'data':S},['key','offset','data']), 'finish':({'key':S},['key']), 'close':({'key':S},['key']), 'info':({'key':S,'convert':B},['key']), 'page':({'key':S,'page':I},['key','page']), 'search':({'key':S,'query':S,'start':I},['key','query','start']), 'sheet':({'key':S,'index':I,'start':I,'count':I,'first':I,'width':I},['key','index','start','count','first','width']), 'text':({'key':S},['key'])}
 for name,(props,required) in SPECS.items(): TOOLS.append(tool(name,'Local viewer helper: '+name,props,required,APP))
@@ -462,7 +471,7 @@ def call(store,name,args):
 
 def dispatch(store,method,params):
     if method=='initialize':
-        version=params.get('protocolVersion','2025-11-25'); return {'protocolVersion':version if version in ['2024-11-05','2025-03-26','2025-06-18','2025-11-25'] else '2025-11-25','capabilities':{'tools':{},'resources':{}},'serverInfo':{'name':'agy-office-html-studio','version':'1.0.0-rc.2'}}
+        version=params.get('protocolVersion','2025-11-25'); return {'protocolVersion':version if version in ['2024-11-05','2025-03-26','2025-06-18','2025-11-25'] else '2025-11-25','capabilities':{'tools':{},'resources':{}},'serverInfo':{'name':'agy-office-html-studio','version':'1.0.0-rc.3'}}
     if method=='ping': return {}
     if method=='tools/list': return {'tools':TOOLS}
     if method=='resources/list': return {'resources':[{'uri':URI,'name':'Office HTML Studio','mimeType':'text/html;profile=mcp-app'}]}

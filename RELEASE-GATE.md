@@ -30,3 +30,5 @@ HTML Studio independent candidate: verify plugin registration/conflict with old 
 HTML roundtrip real-file fixtures and mock host HTML review/save are CI gates. XLSX/PPTX mapped text/value copy save implemented; full layout/structure editing and recalculation remain out of scope. Real host not certified.
 
 RC2: click actual generated DOCX/XLSX/PPTX links from agent chat, artifacts and workspace on Antigravity App >=2.34.0, with exactly one handler per extension. Confirm early tool-input, duplicate clicks, Ctrl/Cmd+S, focus checks and stale drafts; do not count mock bridge tests as actual host results.
+
+RC3 draw.io: actual Antigravity click from agent-generated link, compressed/uncompressed diagrams, multiple pages, swimlanes, hidden layers, malformed input, large pages, zoom/search and source changes. Quick preview is approximate; no exact BPMN/AWS stencil fidelity claim.

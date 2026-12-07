@@ -1,5 +1,9 @@
 # Changelog
 
+## HTML Studio 1.0.0-rc.3
+- Native .drawio/.dio file registration and offline bounded semantic diagram viewer.
+- Multipage, compressed XML, basic shapes/connectors, zoom/fit, label selection/search, no remote assets or active HTML.
+
 ## HTML Studio 1.0.0-rc.2
 - Native artifact-first workflow, initialization buffering, duplicate URI reuse and optional confirmed workspace preview.
 - Word keyboard save, focus-based source change checks, staged refresh and dirty-conflict preservation.

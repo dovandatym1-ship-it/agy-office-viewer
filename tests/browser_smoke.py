@@ -41,6 +41,17 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     f.locator('#results button').filter(has_text='Native test phrase').click()
     word.wait_for()
     f.get_by_role('button',name='Close native.docx').click();f.locator('td').filter(has_text='12').wait_for()
+    from test_drawio import MODEL,compressed
+    raw=('<mxfile><diagram name="BPMN">'+MODEL+'</diagram><diagram name="ERD">'+compressed(MODEL)+'</diagram></mxfile>').encode()
+    f.locator('#picker').set_input_files({'name':'workflow.drawio','mimeType':'application/xml','buffer':raw})
+    f.locator('.diagram-svg').wait_for()
+    assert f.locator('.diagram-svg g[role=button]').count()==2
+    f.get_by_role('button',name='Tiếp nhận',exact=True).click()
+    f.get_by_role('button',name='Ask selection').click()
+    f.locator('#status').filter(has_text='Selection sent').wait_for();assert 'Tiếp nhận' in messages[-1]['content'][0]['text']
+    f.get_by_role('combobox',name='Diagram page').select_option('1');f.locator('#status').filter(has_text='ERD').wait_for()
+    f.get_by_role('button',name='Zoom +').click();f.get_by_role('button',name='Fit diagram').click()
+    f.get_by_role('textbox',name='Find diagram text').fill('Xác minh');f.get_by_role('button',name='Find',exact=True).click();f.locator('#results button').filter(has_text='Xác minh').click()
     assert not errors,errors
     browser.close()
 print('Browser smoke: passed (mock host, picker, spreadsheet, Ask selection, native resource, tab close)')

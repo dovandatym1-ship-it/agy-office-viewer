@@ -11,3 +11,5 @@ For DOCX, use html_studio.py export source.docx new-html-folder; preserve the or
 
 ## Generated document preview
 After creating an Office document, return its actual workspace file link using the host's normal file-link convention. Never invent an opaque resource URI. The native file entrypoint opens the Office file directly and renders HTML internally. Do not export HTML merely for preview. If the user explicitly wants a side-panel preview and AGY_OFFICE_WORKSPACE is configured, call open_office with the confirmed relative file path; the UI asks before reading. Otherwise call open_office without arguments or let the user click the actual file. Do not claim native preview is working until host acceptance. Do not auto-preview every intermediate file.
+
+For a generated .drawio/.dio diagram, provide the actual file link; native viewer renders a read-only approximation. Prefer uncompressed mxfile XML for Agent-generated diagrams and validate the graph. For exact rendering of advanced stencils, use official draw.io tooling with user approval; never claim the quick preview is an exact rendering.
