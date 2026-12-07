@@ -448,21 +448,21 @@ def tool(name,desc,props=None,required=(),meta=None):
     return t
 APP={'ui':{'visibility':['app']}}
 def ui_meta(entries): return {'ui':{'resourceUri':URI},'com.google.antigravity/ui':{'entrypoints':entries}}
-TOOLS=[tool('open_office','Open local Office HTML Studio. The user chooses a document.',meta=ui_meta([{'type':'aux_pane','title':'Office HTML Studio'},{'type':'global','title':'Office HTML Studio'}])),tool('view_file','Open a host-selected Office file.',{'file':{'type':'object','properties':{'name':S,'resourceUri':S},'required':['name','resourceUri']}},['file'],ui_meta([{'type':'file','title':'Office HTML Studio','extensions':[e for e in EXTS if e not in ['.pdf','.txt','.md']]}]))]
+TOOLS=[tool('open_office','Open Office HTML Studio. Optionally preview an explicitly requested relative Office path inside the configured workspace; otherwise the user chooses a file.',{'relative':S},meta=ui_meta([{'type':'aux_pane','title':'Office HTML Studio'},{'type':'global','title':'Office HTML Studio'}])),tool('view_file','Open a host-selected Office file.',{'file':{'type':'object','properties':{'name':S,'resourceUri':S},'required':['name','resourceUri']}},['file'],ui_meta([{'type':'file','title':'Office HTML Studio','extensions':[e for e in EXTS if e not in ['.pdf','.txt','.md']]}]))]
 SPECS={
 'save_word_copy':({'key':S,'revision':S,'changes':{'type':'array','maxItems':100},'name':S},['key','revision','changes','name']), 'export_html':({'key':S,'name':S},['key','name']), 'html_changes':({'key':S,'html':S},['key','html']), 'limits':({},[]), 'open_workspace':({'relative':S},['relative']), 'image_info':({'key':S,'path':S},['key','path']), 'image_chunk':({'key':S,'path':S,'offset':I},['key','path','offset']), 'word_find':({'key':S,'query':S},['key','query']),
 'word_flow':({'key':S,'start':I},['key','start']), 'prepare_word_edits':({'key':S,'revision':S,'changes':{'type':'array','minItems':1,'maxItems':100,'items':{'type':'object','properties':{'id':S,'before':S,'after':S},'required':['id','before','after'],'additionalProperties':False}}},['key','revision','changes']), 'prepare_edit':({'key':S,'index':I,'before':S,'after':S,'revision':S},['key','index','before','after','revision']), 'edit_chunk':({'key':S,'token':S,'offset':I},['key','token','offset']), 'discard_edit':({'key':S,'token':S},['key','token']), 'asset':({'key':S,'path':S},['key','path']), 'native_find':({'key':S,'query':S,'start':I},['key','query','start']), 'native':({'key':S,'index':I,'start':I},['key','index','start']), 'begin':({'name':S,'size':I},['name','size']), 'chunk':({'key':S,'offset':I,'data':S},['key','offset','data']), 'finish':({'key':S},['key']), 'close':({'key':S},['key']), 'info':({'key':S,'convert':B},['key']), 'page':({'key':S,'page':I},['key','page']), 'search':({'key':S,'query':S,'start':I},['key','query','start']), 'sheet':({'key':S,'index':I,'start':I,'count':I,'first':I,'width':I},['key','index','start','count','first','width']), 'text':({'key':S},['key'])}
 for name,(props,required) in SPECS.items(): TOOLS.append(tool(name,'Local viewer helper: '+name,props,required,APP))
 
 def call(store,name,args):
-    if name in ['open_office','view_file']: return {'content':[{'type':'text','text':'Open Office HTML Studio in Antigravity App to select and preview a document.'}]}
+    if name in ['open_office','view_file']: return {'content':[{'type':'text','text':'Office HTML Studio view requested. Click the generated Office file in Antigravity App, or use the side panel. File contents have not yet been read.'}]}
     require(name in SPECS,'Unknown tool'); props,required=SPECS[name]; require(isinstance(args,dict) and set(required)<=args.keys()<=props.keys(),'Invalid tool arguments')
     result=getattr(store,name)(**args) or {'closed':True}
     return {'content':[{'type':'text','text':'Local viewer operation completed.'}],'structuredContent':result}
 
 def dispatch(store,method,params):
     if method=='initialize':
-        version=params.get('protocolVersion','2025-11-25'); return {'protocolVersion':version if version in ['2024-11-05','2025-03-26','2025-06-18','2025-11-25'] else '2025-11-25','capabilities':{'tools':{},'resources':{}},'serverInfo':{'name':'agy-office-html-studio','version':'1.0.0-rc.1'}}
+        version=params.get('protocolVersion','2025-11-25'); return {'protocolVersion':version if version in ['2024-11-05','2025-03-26','2025-06-18','2025-11-25'] else '2025-11-25','capabilities':{'tools':{},'resources':{}},'serverInfo':{'name':'agy-office-html-studio','version':'1.0.0-rc.2'}}
     if method=='ping': return {}
     if method=='tools/list': return {'tools':TOOLS}
     if method=='resources/list': return {'resources':[{'uri':URI,'name':'Office HTML Studio','mimeType':'text/html;profile=mcp-app'}]}

@@ -1,5 +1,10 @@
 # Changelog
 
+## HTML Studio 1.0.0-rc.2
+- Native artifact-first workflow, initialization buffering, duplicate URI reuse and optional confirmed workspace preview.
+- Word keyboard save, focus-based source change checks, staged refresh and dirty-conflict preservation.
+- Upstream research and host acceptance matrix.
+
 ## HTML Studio 1.0.0-rc.1 (independent plugin)
 - Separate identity/MCP server; inherit Office Bridge RC5.
 - Editable DOCX HTML projection, asset package and revision-bound strict HTML-to-DOCX text patches.

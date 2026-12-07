@@ -1,4 +1,4 @@
-# AGY Office HTML Studio 1.0.0-rc.1
+# AGY Office HTML Studio 1.0.0-rc.2
 
 Plugin độc lập với Office Viewer cũ. HTML là giao diện chỉnh sửa; DOCX là file lưu chính. Mở Word, cuộn liên tục, xem ảnh tự động, sửa vùng văn bản đủ điều kiện, Save changes lưu DOCX gốc qua native API nếu host cấp quyền (10 MiB). File picker/workspace lớn: bật AGY_OFFICE_WORKSPACE và lưu bản DOCX mới, không ghi đè bản gốc.
 
@@ -12,3 +12,5 @@ Giữ file nguồn không đổi, kiểm tra SHA-256; chỉ lưu thay đổi đ�
 Hạn mức file 250 MiB, tổng 512 MiB, ảnh 16 MiB/32 MP; giới hạn native host vẫn 10 MiB. Cài bằng bash scripts/install-mac.sh. Tắt handler plugin cũ nếu xung đột. Chưa nghiệm thu Antigravity thật; xem RELEASE-GATE.md.
 
 XLSX/PPTX: nút HTML roundtrip và CLI hỗ trợ xuất HTML rồi lưu bản Office mới cùng đuôi gốc. Excel sửa giá trị số/chuỗi inline đơn giản, không sửa công thức hoặc shared strings; cần tính lại công thức trong Office. PowerPoint sửa text run tường minh, giữ master/shape khác; chưa sửa layout trực tiếp qua HTML.
+
+RC2: ưu tiên bấm file Office Agent vừa tạo để mở viewer trực tiếp, không xuất HTML trung gian. Antigravity App >=2.34.0; tắt handler Office cũ/trùng đuôi file, đóng và mở lại tab. Xử lý tool-input đến sớm, tránh mở trùng URI, Ctrl/Cmd+S cho Word, kiểm tra thay đổi file khi quay lại tab (tối đa một lần/15 giây), giữ draft khi xung đột. Không phải watcher liên tục. open_office(relative) chỉ đọc workspace được cấu hình sau xác nhận. Chưa kiểm thử host thật.

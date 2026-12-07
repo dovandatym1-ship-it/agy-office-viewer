@@ -39,7 +39,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     def replace(before,after):
         f.get_by_role('button',name='Edit document',exact=True).click()
         p=f.locator('.word-flow [contenteditable="plaintext-only"]').filter(has_text=before);p.wait_for();p.fill(after)
-        f.get_by_role('button',name='Save changes',exact=True).click()
+        p.press('Control+s')
     replace('Old','New')
     f.locator('#status').filter(has_text='Saved and verified host file').wait_for()
     assert len(writes)==1
@@ -61,6 +61,13 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     replace('HTML edited','Bad')
     f.locator('#status').filter(has_text='File changed since opening').wait_for()
     assert len(writes)==2 and source[0]==external
+    # Dirty draft stays intact on conflict; explicit refresh discards only after confirmation.
+    f.locator('.word-flow [contenteditable="plaintext-only"]').filter(has_text='Bad').wait_for()
+    f.get_by_role('button',name='Refresh',exact=True).click();f.locator('.word-flow p').filter(has_text='External').wait_for()
+    # Duplicate native click should reuse the session rather than allocate another snapshot.
+    page.locator('iframe').evaluate('(el,uri)=>el.contentWindow.postMessage({jsonrpc:"2.0",method:"ui/notifications/tool-input",params:{arguments:{file:{name:"host.docx",resourceUri:uri}}}},"*")',URI)
+    f.locator('.word-flow p').filter(has_text='External').wait_for()
+    assert len(store.docs)==1
     assert not errors,errors
     browser.close()
 print('Browser edit smoke: host write/readback, agent plan and stale revision passed')

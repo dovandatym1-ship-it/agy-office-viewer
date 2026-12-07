@@ -1,4 +1,4 @@
-# AGY Office HTML Studio 1.0.0-rc.1
+# AGY Office HTML Studio 1.0.0-rc.2
 
 Independent Antigravity plugin derived from Office Bridge RC5, with a separate plugin ID and MCP server. Do not enable both file handlers at once until host behavior is verified.
 
@@ -25,3 +25,6 @@ No unrestricted filesystem write capability, no arbitrary path/URL endpoints. Ba
 
 ### XLSX/PPTX semantic HTML roundtrip (limited)
 The same CLI export/apply accepts .xlsx and .pptx and produces a new file with the same extension. With configured workspace, their viewer toolbar offers HTML roundtrip. XLSX supports existing numeric values (15 significant digits) and simple inline strings, not formulas/shared strings/row insertion. Cached dependent formulas remain stale until recalculation in Office. PPTX supports explicit simple drawing text runs, with local picture export; layouts, charts and masters are preserved in the source package, not editable through this HTML projection. All other fields are read-only. Full direct editing and exact HTML rendering remain unimplemented.
+
+## Click-to-preview (RC2)
+Use Antigravity App v2.34.0 or later. Disable competing Office file handlers: Google specifies that the first enabled server claiming an extension wins. Reopen existing file tabs after installing. Clicking a generated .docx/.xlsx/.pptx link should invoke the registered native file entrypoint and render directly, without exporting HTML. A readiness gate buffers early tool-input notifications; repeated identical URIs reuse the open session. Word supports Ctrl/Cmd+S in the iframe. On focus/visibility changes, at most one native source digest check per 15 seconds; clean documents refresh when changed, dirty drafts remain and show conflict. This is focus-based, not a filesystem watcher. Host write remains 10 MiB and non-atomic. Source refresh stages a replacement snapshot before closing the previous one. Optional open_office(relative) is user-confirmed and requires the configured workspace. Real host validation remains mandatory.
