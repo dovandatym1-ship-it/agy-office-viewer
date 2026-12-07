@@ -1,5 +1,11 @@
 # Changelog
 
+## HTML Studio 1.0.0-rc.1 (independent plugin)
+- Separate identity/MCP server; inherit Office Bridge RC5.
+- Editable DOCX HTML projection, asset package and revision-bound strict HTML-to-DOCX text patches.
+- Streamed DOCX copy save into opted-in workspace; no overwrite.
+- Retain native DOCX save, existing preview engines and optional Slide Studio. XLSX/PPTX full HTML roundtrip not implemented.
+
 ## 1.0.0-rc.5
 - Opt-in scoped read-only workspace snapshot backend, no symlinks, no raw path writes.
 - Raise picker/backend input to 250 MiB/file and 512 MiB/session; retain native host 10 MiB cap.

@@ -24,3 +24,5 @@ CI includes a mock host editing smoke test; real host write and crash/concurrenc
 RC4: real host scroll, native inline edit, duplicate paragraph targeting, mixed-style read-only, table cells, save conflict, tab closure/draft handling and protected packages must be accepted before stable release.
 
 RC5: real host large picker and configured workspace snapshot, image CSP and image attachment support, viewport memory, 250 MiB file limits, invalid ZIP and symlink rejection, image-heavy DOCX review. Large workspace snapshots remain read-only. ONLYOFFICE integration still pending.
+
+HTML Studio independent candidate: verify plugin registration/conflict with old handler; actual HTML export and import roundtrip with images, protected docs, revision conflicts, Save copy in configured workspace, native original save, and large file performance. XLSX/PPTX full roundtrip and embedded ONLYOFFICE are outside this release candidate.

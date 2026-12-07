@@ -30,3 +30,26 @@ def snapshot(root,relative,store,require):
         if key:store.close(key)
         raise
     finally:os.close(fd)
+
+
+def publish(root,name,source,require):
+    """Publish a new regular file atomically without replacing existing files."""
+    import secrets
+    require(isinstance(root,str) and os.path.isabs(root),'Workspace backend disabled')
+    require(isinstance(name,str) and 0<len(name)<=180 and name not in ('.','..') and not any(c in name for c in ('/','\\','\x00')),'Output must be a simple file name')
+    require(os.name=='posix' and hasattr(os,'O_NOFOLLOW') and os.link in os.supports_dir_fd,'Secure workspace publish unavailable')
+    fd=os.open(root,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
+    temp='.agy-stage-'+secrets.token_hex(16);created=False
+    try:
+        dst=os.open(temp,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600,dir_fd=fd);created=True
+        with os.fdopen(dst,'wb') as out,source.open('rb') as src:
+            while True:
+                chunk=src.read(1024*1024)
+                if not chunk:break
+                out.write(chunk)
+            out.flush();os.fsync(out.fileno())
+        os.link(temp,name,src_dir_fd=fd,dst_dir_fd=fd,follow_symlinks=False)
+        return name
+    finally:
+        if created:os.unlink(temp,dir_fd=fd)
+        os.close(fd)

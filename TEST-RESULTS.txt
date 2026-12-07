@@ -1,1 +1,1 @@
-RC5 candidate: CI pending. RC4 core, render and browser passed (47781457724).
+HTML Studio 1.0.0-rc.1 candidate: CI pending. Actual Antigravity host not yet verified.

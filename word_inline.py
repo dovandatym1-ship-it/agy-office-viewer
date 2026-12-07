@@ -1,5 +1,5 @@
 """Revision-scoped, conservative inline Word editing; no document-wide XML reserialization."""
-import io, re, zipfile
+import io, re, zipfile, shutil, copy
 import xml.etree.ElementTree as ET
 from xml.parsers import expat
 from xml.sax.saxutils import escape
@@ -72,7 +72,7 @@ def byte_ranges(raw,require):
     p.StartElementHandler=start;p.EndElementHandler=end;p.Parse(raw,True)
     return ranges
 
-def patch(z,changes,read_xml,require):
+def patched_xml(z,changes,read_xml,require):
     writable(z,read_xml,require)
     require(isinstance(changes,list) and 0<len(changes)<=MAX_EDITS,'Select 1–100 changes')
     raw=z.read(PART); root=read_xml(z,PART); available=targets(root); ranges=byte_ranges(raw,require)
@@ -93,10 +93,25 @@ def patch(z,changes,read_xml,require):
     changed=raw
     for a,b,v in sorted(edits,reverse=True):changed=changed[:a]+v+changed[b:]
     ET.fromstring(changed)
-    out=io.BytesIO()
+    return changed
+
+def patch_to(z,changes,read_xml,require,out,max_size):
+    changed=patched_xml(z,changes,read_xml,require)
+    names=z.namelist()
     with zipfile.ZipFile(out,'w') as dest:
         dest.comment=z.comment
-        for info in z.infolist():dest.writestr(info,changed if info.filename==PART else z.read(info))
-    data=out.getvalue();require(len(data)<=MAX_HOST,'Edited file exceeds host write limit')
-    with zipfile.ZipFile(io.BytesIO(data)) as check:require(check.namelist()==z.namelist() and check.testzip() is None,'Invalid edited package')
-    return data
+        for info in z.infolist():
+            if info.filename==PART:dest.writestr(copy.copy(info),changed)
+            else:
+                with z.open(info) as src,dest.open(copy.copy(info),'w') as dst:
+                    shutil.copyfileobj(src,dst,1024*1024)
+    if hasattr(out,'getbuffer'):size=out.getbuffer().nbytes
+    else:size=out.stat().st_size
+    require(size<=max_size,'Edited file exceeds output limit')
+    with zipfile.ZipFile(out) as check:
+        require(check.namelist()==names and check.testzip() is None,'Invalid edited package')
+
+def patch(z,changes,read_xml,require):
+    out=io.BytesIO()
+    patch_to(z,changes,read_xml,require,out,MAX_HOST)
+    return out.getvalue()

@@ -9,10 +9,11 @@ import sheet_styles as styles
 import office_edit as edit
 import word_inline
 import workspace_bridge
+import html_studio
 from xml.parsers.expat import ExpatError
 
 ROOT = Path(__file__).resolve().parent
-URI = 'ui://agy-office-viewer/viewer.html'
+URI = 'ui://agy-office-html-studio/viewer.html'
 EXTS = ['.docx','.xlsx','.pptx','.doc','.xls','.ppt','.odt','.ods','.odp','.csv','.pdf','.txt','.md']
 MAX_FILE = 250*1024*1024
 MAX_CHUNK = 192*1024
@@ -183,7 +184,7 @@ class Store:
         elif ext in ['.txt','.md']: meta={'mode':'text'}
         elif ext=='.pdf': meta={'mode':'pdf'}
         else: meta={'mode':'office'}
-        d['ready']=True; return {'name':d['name'],'revision':edit.sha(p.read_bytes()) if d['size']<=edit.MAX_HOST else None,**meta}
+        revision=html_studio.digest(p);d['ready']=True; return {'name':d['name'],'revision':revision if d['size']<=edit.MAX_HOST else None,'snapshotRevision':revision,**meta}
     def native(self,key,index,start):
         d=self.get(key); require(d['ext'] in ['.docx','.pptx'],'No quick preview for this format')
         integer(index,0,499); integer(start,0,native.MAX_BLOCKS)
@@ -242,6 +243,38 @@ class Store:
                         if item.get('asset'):assets.add(item['asset'])
         require(len(assets)<=2048,'Too many image references');d['allowed_assets']=assets
         return {'blocks':items,'next':end if end<len(blocks) else None,'total':len(blocks),'writable':d['word_writable']}
+
+    def save_word_copy(self,key,revision,changes,name):
+        d=self.get(key);require(d['ext']=='.docx' and self.workspace,'DOCX workspace export is disabled')
+        require(isinstance(name,str) and name.lower().endswith('.docx'),'Output must end in .docx')
+        require(isinstance(revision,str) and revision==html_studio.digest(d['path']),'Snapshot revision mismatch')
+        stage=d['dir']/'save-copy.docx'
+        try:
+            with safe_zip(d['path']) as z:word_inline.patch_to(z,changes,xml,require,stage,MAX_FILE)
+            result=workspace_bridge.publish(self.workspace,name,stage,require)
+            return {'name':result,'revision':html_studio.digest(stage),'count':len(changes)}
+        finally:stage.unlink(missing_ok=True)
+
+    def export_html(self,key,name):
+        d=self.get(key);require(d['ext']=='.docx' and self.workspace,'DOCX HTML export requires configured workspace')
+        require(isinstance(name,str) and name.lower().endswith('.zip'),'HTML package must end in .zip')
+        stage=d['dir']/'html-export.zip'
+        try:
+            with safe_zip(d['path']) as z:
+                html,mapping=html_studio.build(z,html_studio.digest(d['path']),xml,require)
+                with zipfile.ZipFile(stage,'w',compression=zipfile.ZIP_DEFLATED) as output:
+                    output.writestr('index.html',html)
+                    output.writestr('mapping.json',json.dumps(mapping,ensure_ascii=False,indent=2))
+                    for path,meta in mapping['assets'].items():
+                        _,_,_,raw=media.read(z,path,require);output.writestr(meta['file'],raw)
+            return {'name':workspace_bridge.publish(self.workspace,name,stage,require),'images':len(mapping['assets']),'targets':len(mapping['targets'])}
+        finally:stage.unlink(missing_ok=True)
+
+    def html_changes(self,key,html):
+        d=self.get(key);require(d['ext']=='.docx','DOCX required')
+        require(isinstance(html,str) and len(html)<=html_studio.MAX_HTML,'HTML exceeds limit')
+        with safe_zip(d['path']) as z:original,_=html_studio.build(z,html_studio.digest(d['path']),xml,require)
+        return {'changes':html_studio.changes_from_html(original,html.encode('utf-8'),require)}
 
     def prepare_word_edits(self,key,revision,changes):
         d=self.get(key);require(d['ext']=='.docx' and d['size']<=edit.MAX_HOST,'Unsupported editable file')
@@ -401,28 +434,29 @@ class Store:
 S={'type':'string'}; I={'type':'integer'}; B={'type':'boolean'}
 def tool(name,desc,props=None,required=(),meta=None):
     t={'name':name,'description':desc,'inputSchema':{'type':'object','properties':props or {},'required':list(required),'additionalProperties':False},'annotations':{'readOnlyHint':True,'openWorldHint':False}}
+    if name in ('save_word_copy','export_html'):t['annotations']['readOnlyHint']=False;t['annotations']['destructiveHint']=False
     if meta: t['_meta']=meta
     return t
 APP={'ui':{'visibility':['app']}}
 def ui_meta(entries): return {'ui':{'resourceUri':URI},'com.google.antigravity/ui':{'entrypoints':entries}}
-TOOLS=[tool('open_office','Open local Office Viewer. The user chooses a document.',meta=ui_meta([{'type':'aux_pane','title':'Office Viewer'},{'type':'global','title':'Office Viewer'}])),tool('view_file','Open a host-selected Office file.',{'file':{'type':'object','properties':{'name':S,'resourceUri':S},'required':['name','resourceUri']}},['file'],ui_meta([{'type':'file','title':'Office Viewer','extensions':[e for e in EXTS if e not in ['.pdf','.txt','.md']]}]))]
+TOOLS=[tool('open_office','Open local Office HTML Studio. The user chooses a document.',meta=ui_meta([{'type':'aux_pane','title':'Office HTML Studio'},{'type':'global','title':'Office HTML Studio'}])),tool('view_file','Open a host-selected Office file.',{'file':{'type':'object','properties':{'name':S,'resourceUri':S},'required':['name','resourceUri']}},['file'],ui_meta([{'type':'file','title':'Office HTML Studio','extensions':[e for e in EXTS if e not in ['.pdf','.txt','.md']]}]))]
 SPECS={
-'limits':({},[]), 'open_workspace':({'relative':S},['relative']), 'image_info':({'key':S,'path':S},['key','path']), 'image_chunk':({'key':S,'path':S,'offset':I},['key','path','offset']), 'word_find':({'key':S,'query':S},['key','query']),
+'save_word_copy':({'key':S,'revision':S,'changes':{'type':'array','maxItems':100},'name':S},['key','revision','changes','name']), 'export_html':({'key':S,'name':S},['key','name']), 'html_changes':({'key':S,'html':S},['key','html']), 'limits':({},[]), 'open_workspace':({'relative':S},['relative']), 'image_info':({'key':S,'path':S},['key','path']), 'image_chunk':({'key':S,'path':S,'offset':I},['key','path','offset']), 'word_find':({'key':S,'query':S},['key','query']),
 'word_flow':({'key':S,'start':I},['key','start']), 'prepare_word_edits':({'key':S,'revision':S,'changes':{'type':'array','minItems':1,'maxItems':100,'items':{'type':'object','properties':{'id':S,'before':S,'after':S},'required':['id','before','after'],'additionalProperties':False}}},['key','revision','changes']), 'prepare_edit':({'key':S,'index':I,'before':S,'after':S,'revision':S},['key','index','before','after','revision']), 'edit_chunk':({'key':S,'token':S,'offset':I},['key','token','offset']), 'discard_edit':({'key':S,'token':S},['key','token']), 'asset':({'key':S,'path':S},['key','path']), 'native_find':({'key':S,'query':S,'start':I},['key','query','start']), 'native':({'key':S,'index':I,'start':I},['key','index','start']), 'begin':({'name':S,'size':I},['name','size']), 'chunk':({'key':S,'offset':I,'data':S},['key','offset','data']), 'finish':({'key':S},['key']), 'close':({'key':S},['key']), 'info':({'key':S,'convert':B},['key']), 'page':({'key':S,'page':I},['key','page']), 'search':({'key':S,'query':S,'start':I},['key','query','start']), 'sheet':({'key':S,'index':I,'start':I,'count':I,'first':I,'width':I},['key','index','start','count','first','width']), 'text':({'key':S},['key'])}
 for name,(props,required) in SPECS.items(): TOOLS.append(tool(name,'Local viewer helper: '+name,props,required,APP))
 
 def call(store,name,args):
-    if name in ['open_office','view_file']: return {'content':[{'type':'text','text':'Open Office Viewer in Antigravity App to select and preview a document.'}]}
+    if name in ['open_office','view_file']: return {'content':[{'type':'text','text':'Open Office HTML Studio in Antigravity App to select and preview a document.'}]}
     require(name in SPECS,'Unknown tool'); props,required=SPECS[name]; require(isinstance(args,dict) and set(required)<=args.keys()<=props.keys(),'Invalid tool arguments')
     result=getattr(store,name)(**args) or {'closed':True}
     return {'content':[{'type':'text','text':'Local viewer operation completed.'}],'structuredContent':result}
 
 def dispatch(store,method,params):
     if method=='initialize':
-        version=params.get('protocolVersion','2025-11-25'); return {'protocolVersion':version if version in ['2024-11-05','2025-03-26','2025-06-18','2025-11-25'] else '2025-11-25','capabilities':{'tools':{},'resources':{}},'serverInfo':{'name':'agy-office-viewer','version':'1.0.0-rc.5'}}
+        version=params.get('protocolVersion','2025-11-25'); return {'protocolVersion':version if version in ['2024-11-05','2025-03-26','2025-06-18','2025-11-25'] else '2025-11-25','capabilities':{'tools':{},'resources':{}},'serverInfo':{'name':'agy-office-html-studio','version':'1.0.0-rc.1'}}
     if method=='ping': return {}
     if method=='tools/list': return {'tools':TOOLS}
-    if method=='resources/list': return {'resources':[{'uri':URI,'name':'Office Viewer','mimeType':'text/html;profile=mcp-app'}]}
+    if method=='resources/list': return {'resources':[{'uri':URI,'name':'Office HTML Studio','mimeType':'text/html;profile=mcp-app'}]}
     if method=='resources/templates/list': return {'resourceTemplates':[]}
     if method=='resources/read':
         require(params.get('uri')==URI,'Unknown resource'); return {'contents':[{'uri':URI,'mimeType':'text/html;profile=mcp-app','text':(ROOT/'ui/viewer.html').read_text(encoding='utf-8')}]}

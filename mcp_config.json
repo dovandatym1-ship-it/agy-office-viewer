@@ -1,1 +1,1 @@
-{"mcpServers":{"office":{"command":"python3","args":["${PLUGIN_ROOT}/server.py"]}}}
+{"mcpServers":{"office-html-studio":{"command":"python3","args":["${PLUGIN_ROOT}/server.py"]}}}
