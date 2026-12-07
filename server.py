@@ -7,6 +7,7 @@ import office_media as media
 import sheet_index as sindex
 import sheet_styles as styles
 import office_edit as edit
+import word_inline
 from xml.parsers.expat import ExpatError
 
 ROOT = Path(__file__).resolve().parent
@@ -211,6 +212,32 @@ class Store:
         require(len(assets)<=2048,'Too many image references in this document')
         d['allowed_assets']=assets
         return result
+    def word_flow(self,key,start):
+        d=self.get(key);require(d['ext']=='.docx','Word flow requires DOCX')
+        integer(start,0,native.MAX_BLOCKS)
+        if 'word_flow' not in d:
+            with safe_zip(d['path']) as z:
+                d['word_flow']=native.word_blocks(z,xml,require,flow=True)
+                try:word_inline.writable(z,xml,require);d['word_writable']=True
+                except ViewerError:d['word_writable']=False
+        blocks=d['word_flow'];require(start<=len(blocks),'Invalid flow offset')
+        end=min(start+24,len(blocks))
+        while end>start and len(json.dumps(blocks[start:end],ensure_ascii=True))>650000:end-=1
+        require(end>start or start==len(blocks),'Block exceeds preview budget')
+        items=blocks[start:end]
+        assets=set(d.get('allowed_assets',()))
+        for b in items:
+            if b.get('asset'):assets.add(b['asset'])
+        require(len(assets)<=2048,'Too many image references');d['allowed_assets']=assets
+        return {'blocks':items,'next':end if end<len(blocks) else None,'total':len(blocks),'writable':d['word_writable']}
+
+    def prepare_word_edits(self,key,revision,changes):
+        d=self.get(key);require(d['ext']=='.docx' and d['size']<=edit.MAX_HOST,'Unsupported editable file')
+        require(isinstance(revision,str) and revision==edit.sha(d['path'].read_bytes()),'Source revision mismatch')
+        with safe_zip(d['path']) as z:data=word_inline.patch(z,changes,xml,require)
+        token=secrets.token_urlsafe(24);d['edit_candidate']=(token,data)
+        return {'token':token,'size':len(data),'revision':edit.sha(data),'count':len(changes)}
+
     def prepare_edit(self,key,index,before,after,revision):
         d=self.get(key);require(d['ext'] in ['.docx','.pptx'],'Direct editing is limited to DOCX/PPTX text runs')
         require(d['size']<=edit.MAX_HOST,'File exceeds host write limit')
@@ -218,6 +245,7 @@ class Store:
         integer(index,0,499)
         with safe_zip(d['path']) as z:
             if d['ext']=='.docx':
+                word_inline.writable(z,xml,require)
                 require(index==0,'Invalid Word section');part='word/document.xml';ns=edit.W
             else:
                 parts=native.slides(z,xml,require);integer(index,0,len(parts)-1);part=parts[index];ns=edit.A
@@ -337,7 +365,7 @@ APP={'ui':{'visibility':['app']}}
 def ui_meta(entries): return {'ui':{'resourceUri':URI},'com.google.antigravity/ui':{'entrypoints':entries}}
 TOOLS=[tool('open_office','Open local Office Viewer. The user chooses a document.',meta=ui_meta([{'type':'aux_pane','title':'Office Viewer'},{'type':'global','title':'Office Viewer'}])),tool('view_file','Open a host-selected Office file.',{'file':{'type':'object','properties':{'name':S,'resourceUri':S},'required':['name','resourceUri']}},['file'],ui_meta([{'type':'file','title':'Office Viewer','extensions':[e for e in EXTS if e not in ['.pdf','.txt','.md']]}]))]
 SPECS={
-'prepare_edit':({'key':S,'index':I,'before':S,'after':S,'revision':S},['key','index','before','after','revision']), 'edit_chunk':({'key':S,'token':S,'offset':I},['key','token','offset']), 'discard_edit':({'key':S,'token':S},['key','token']), 'asset':({'key':S,'path':S},['key','path']), 'native_find':({'key':S,'query':S,'start':I},['key','query','start']), 'native':({'key':S,'index':I,'start':I},['key','index','start']), 'begin':({'name':S,'size':I},['name','size']), 'chunk':({'key':S,'offset':I,'data':S},['key','offset','data']), 'finish':({'key':S},['key']), 'close':({'key':S},['key']), 'info':({'key':S,'convert':B},['key']), 'page':({'key':S,'page':I},['key','page']), 'search':({'key':S,'query':S,'start':I},['key','query','start']), 'sheet':({'key':S,'index':I,'start':I,'count':I,'first':I,'width':I},['key','index','start','count','first','width']), 'text':({'key':S},['key'])}
+'word_flow':({'key':S,'start':I},['key','start']), 'prepare_word_edits':({'key':S,'revision':S,'changes':{'type':'array','minItems':1,'maxItems':100,'items':{'type':'object','properties':{'id':S,'before':S,'after':S},'required':['id','before','after'],'additionalProperties':False}}},['key','revision','changes']), 'prepare_edit':({'key':S,'index':I,'before':S,'after':S,'revision':S},['key','index','before','after','revision']), 'edit_chunk':({'key':S,'token':S,'offset':I},['key','token','offset']), 'discard_edit':({'key':S,'token':S},['key','token']), 'asset':({'key':S,'path':S},['key','path']), 'native_find':({'key':S,'query':S,'start':I},['key','query','start']), 'native':({'key':S,'index':I,'start':I},['key','index','start']), 'begin':({'name':S,'size':I},['name','size']), 'chunk':({'key':S,'offset':I,'data':S},['key','offset','data']), 'finish':({'key':S},['key']), 'close':({'key':S},['key']), 'info':({'key':S,'convert':B},['key']), 'page':({'key':S,'page':I},['key','page']), 'search':({'key':S,'query':S,'start':I},['key','query','start']), 'sheet':({'key':S,'index':I,'start':I,'count':I,'first':I,'width':I},['key','index','start','count','first','width']), 'text':({'key':S},['key'])}
 for name,(props,required) in SPECS.items(): TOOLS.append(tool(name,'Local viewer helper: '+name,props,required,APP))
 
 def call(store,name,args):
@@ -348,7 +376,7 @@ def call(store,name,args):
 
 def dispatch(store,method,params):
     if method=='initialize':
-        version=params.get('protocolVersion','2025-11-25'); return {'protocolVersion':version if version in ['2024-11-05','2025-03-26','2025-06-18','2025-11-25'] else '2025-11-25','capabilities':{'tools':{},'resources':{}},'serverInfo':{'name':'agy-office-viewer','version':'1.0.0-rc.3'}}
+        version=params.get('protocolVersion','2025-11-25'); return {'protocolVersion':version if version in ['2024-11-05','2025-03-26','2025-06-18','2025-11-25'] else '2025-11-25','capabilities':{'tools':{},'resources':{}},'serverInfo':{'name':'agy-office-viewer','version':'1.0.0-rc.4'}}
     if method=='ping': return {}
     if method=='tools/list': return {'tools':TOOLS}
     if method=='resources/list': return {'resources':[{'uri':URI,'name':'Office Viewer','mimeType':'text/html;profile=mcp-app'}]}

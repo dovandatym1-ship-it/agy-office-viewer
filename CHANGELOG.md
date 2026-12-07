@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.0-rc.4
+- Continuous DOCX scrolling with bounded progressive batches and search navigation.
+- Inline edits for uniform-style paragraphs and simple table cells, staged multi-change save, stale-source checks and explicit discard.
+- Retains optional print-layout rendering and Slide Studio.
+
 ## 1.0.0-rc.3
 - Agent edit-plan action with explicit consent and no automatic writes.
 - Experimental host write for unique complete DOCX/PPTX text runs, staged candidate and revision/readback checks.

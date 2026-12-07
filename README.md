@@ -1,4 +1,4 @@
-# AGY Office Viewer · 1.0.0-rc.3
+# AGY Office Viewer · 1.0.0-rc.4
 
 Independent, read-only document viewer for Google Antigravity App 2.34+. It uses the documented MCP Apps `file`, `aux_pane`, and `global` entrypoints, not a BYOM modification. No HTTP listener, no remote rendering, no API keys, and no arbitrary file-path reads. Core runtime is Python standard library only. LibreOffice and Poppler are optional page-layout engines. The UI is self-contained HTML.
 
@@ -92,3 +92,6 @@ RC3 also includes a secure-context simulated host test for successful direct edi
 
 ## Optional Slide Studio
 Generate editable PPTX with 13 structured layouts, five themes, native charts/tables and source notes. Install Node dependencies only for generation. See [slides/README.md](slides/README.md) and the `slide-studio` agent skill. This module is experimental pending its own CI.
+
+## Continuous Word editor (RC4)
+DOCX flows vertically in a scroll container with automatic 24-block batch loading. Find jumps to the matching block window. With local host write permission, use Edit document, type in eligible uniform-style paragraphs and simple single-paragraph table cells, then Save changes (up to 100 changes). Drafts remain in the open viewer until saved/discarded; closing the host tab can lose drafts. Word source paragraph IDs are scoped to the opened SHA-256 revision. Mixed style runs, protected packages, fields and complex structure are read-only. The engine preserves unrelated ZIP members and XML bytes, but does not provide exact pagination or a full Word editor. Back up before editing; host has no atomic CAS. Viewer still supports optional print layout. Slide Studio remains optional.

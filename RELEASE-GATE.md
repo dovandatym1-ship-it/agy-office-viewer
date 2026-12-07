@@ -20,3 +20,5 @@ Advanced Office fidelity, PDF without Poppler, editing and background refresh ar
 - [ ] Confirm agent planning request never writes until separate approval.
 
 CI includes a mock host editing smoke test; real host write and crash/concurrency behavior remain separate acceptance gates.
+
+RC4: real host scroll, native inline edit, duplicate paragraph targeting, mixed-style read-only, table cells, save conflict, tab closure/draft handling and protected packages must be accepted before stable release.

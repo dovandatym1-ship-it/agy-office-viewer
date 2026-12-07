@@ -37,10 +37,9 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     f.get_by_role('button',name='Agent edit plan').click();f.locator('#status').filter(has_text='Edit planning request sent').wait_for()
     assert 'Do not write any file' in messages[0]['content'][0]['text'] and not writes
     def replace(before,after):
-        f.get_by_role('button',name='Replace text',exact=True).click()
-        f.get_by_role('textbox',name='Original text').fill(before)
-        f.get_by_role('textbox',name='Replacement text').fill(after)
-        f.get_by_role('button',name='Review replacement').click()
+        f.get_by_role('button',name='Edit document',exact=True).click()
+        p=f.locator('.word-flow [contenteditable="plaintext-only"]').filter(has_text=before);p.wait_for();p.fill(after)
+        f.get_by_role('button',name='Save changes',exact=True).click()
     replace('Old','New')
     f.locator('#status').filter(has_text='Saved and verified host file').wait_for()
     assert len(writes)==1

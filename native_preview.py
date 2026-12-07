@@ -2,6 +2,7 @@
 import json
 import re
 import office_media as media
+import word_inline as inline
 from pathlib import PurePosixPath
 
 W='http://schemas.openxmlformats.org/wordprocessingml/2006/main'
@@ -67,10 +68,13 @@ def word_runs(paragraph):
         runs.append({'text':text,**style})
     return runs if any(len(r)>1 for r in runs) and ''.join(r['text'] for r in runs)==words(paragraph,W) else None
 
-def word_blocks(z,read_xml,require):
+def word_blocks(z,read_xml,require,flow=False):
     root=bounded_xml(z,'word/document.xml',read_xml,require)
     body=root.find(tag(W,'body')); require(body is not None,'Missing document body')
     blocks=[]; rels=media.relationships(z,'word/document.xml',read_xml,require); checked={}
+    edits={}
+    if flow:
+        edits={id(v['paragraph']):{'id':k,'before':v['text']} for k,v in inline.targets(root).items()}
     for child in body:
         if child.tag==tag(W,'p'):
             style=child.find('./'+tag(W,'pPr')+'/'+tag(W,'pStyle'))
@@ -81,6 +85,7 @@ def word_blocks(z,read_xml,require):
                 block={'kind':'heading' if heading else 'paragraph','text':text}
                 runs=word_runs(child)
                 if runs: block['runs']=runs
+                if id(child) in edits:block['edit']=edits[id(child)]
                 blocks.append(block)
             for blip in child.iter(tag(A,'blip')):
                 path=rels.get(blip.get(tag(R,'embed')))
@@ -88,7 +93,18 @@ def word_blocks(z,read_xml,require):
                 blocks.append({'kind':'image','asset':path} if checked[path] else {'kind':'paragraph','text':'[Image omitted in quick preview]'})
                 require(len(blocks)<=MAX_BLOCKS,'Document exceeds quick-preview block limit')
         elif child.tag==tag(W,'tbl'):
-            blocks.extend(cell_rows(child,W,require))
+            tables=cell_rows(child,W,require)
+            if flow:
+                cell_edits=[]
+                for row in child.findall(tag(W,'tr')):
+                    cells=[]
+                    for cell in row.findall(tag(W,'tc')):
+                        ps=cell.findall(tag(W,'p'));candidate=edits.get(id(ps[0])) if len(ps)==1 else None
+                        if candidate and candidate['before']==words(cell,W,240):cells.append(candidate)
+                        else:cells.append(None)
+                    cell_edits.append(cells)
+                for i,b in enumerate(tables):b['cellEdits']=cell_edits[i*6:i*6+6]
+            blocks.extend(tables)
         require(len(blocks)<=MAX_BLOCKS,'Document exceeds quick-preview block limit')
     return bounded_blocks(blocks,require)
 

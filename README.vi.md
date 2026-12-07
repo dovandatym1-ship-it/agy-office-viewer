@@ -1,4 +1,4 @@
-# AGY Office Viewer 1.0.0-rc.3
+# AGY Office Viewer 1.0.0-rc.4
 
 Plugin đọc tài liệu Office cục bộ cho Antigravity App 2.34 trở lên, độc lập BYOM. Cài trên Mac (LibreOffice/Poppler tùy chọn cho chế độ bố cục trang):
 
@@ -22,3 +22,5 @@ RC3: Agent edit plan gửi vùng chọn để lập kế hoạch chỉnh sửa, 
 
 ## Slide Studio (tùy chọn)
 Tạo PPTX editable từ JSON, 13 layout, 5 theme, chart/table native và speaker notes. Cài riêng Node.js/PptxGenJS, không ảnh hưởng viewer. Xem `slides/README.md` và skill `slide-studio`. Chưa tích hợp visual editor hay template import.
+
+RC4: cuộn liên tục DOCX, tự tải nhóm 24 block; tìm và nhảy đến nội dung. Mở file local từ Antigravity, bật Edit document, sửa ngay đoạn văn cùng định dạng hoặc ô bảng đơn giản, lưu nhiều thay đổi (tối đa 100). Giữ bản nháp trong tab, kiểm tra SHA trước/sau ghi; không phải trình Word đầy đủ, chưa nghiệm thu host thật. Không tự lưu khi đóng tab; sao lưu file và tránh ghi đồng thời.
