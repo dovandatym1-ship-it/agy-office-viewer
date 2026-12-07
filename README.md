@@ -1,4 +1,4 @@
-# AGY Office Viewer · 1.0.0-rc.4
+# AGY Office Viewer · 1.0.0-rc.5
 
 Independent, read-only document viewer for Google Antigravity App 2.34+. It uses the documented MCP Apps `file`, `aux_pane`, and `global` entrypoints, not a BYOM modification. No HTTP listener, no remote rendering, no API keys, and no arbitrary file-path reads. Core runtime is Python standard library only. LibreOffice and Poppler are optional page-layout engines. The UI is self-contained HTML.
 
@@ -95,3 +95,10 @@ Generate editable PPTX with 13 structured layouts, five themes, native charts/ta
 
 ## Continuous Word editor (RC4)
 DOCX flows vertically in a scroll container with automatic 24-block batch loading. Find jumps to the matching block window. With local host write permission, use Edit document, type in eligible uniform-style paragraphs and simple single-paragraph table cells, then Save changes (up to 100 changes). Drafts remain in the open viewer until saved/discarded; closing the host tab can lose drafts. Word source paragraph IDs are scoped to the opened SHA-256 revision. Mixed style runs, protected packages, fields and complex structure are read-only. The engine preserves unrelated ZIP members and XML bytes, but does not provide exact pagination or a full Word editor. Back up before editing; host has no atomic CAS. Viewer still supports optional print layout. Slide Studio remains optional.
+
+## RC5 — larger files and embedded images
+
+Native Antigravity file reads/writes remain capped at 10 MiB. Explicit picker or configured read-only workspace snapshot: up to 250 MiB per file, 512 MiB total input per server session, eight tabs; ZIP expanded total 512 MiB and 32 MiB per member. XML and preview model limits still apply; not a guarantee every large Office file renders. App-only image requests transfer 192 KiB chunks; supported PNG/JPEG up to 16 MiB, 32 megapixels, max dimension 12000. DOCX flow shows supported images in run order and table cells, includes alt text and approximate display width; not exact page/anchor positioning. Auto-load near viewport, release offscreen DOM image, zoom dialog and explicit Ask AI about image via bounded JPEG attachment (host capability required). External links, unsupported image types, header/footer images, advanced drawing/layout remain limited. No OCR or automatic AI uploads.
+
+### Opt-in workspace backend
+Set `AGY_OFFICE_WORKSPACE` to one explicit absolute project directory in the MCP server environment (for example configure the server `env` in its MCP config and restart). No default root, no arbitrary absolute path, no symlink traversal, POSIX only. Open workspace file accepts an explicit relative path and reads a private snapshot; no raw filesystem writes. Native host editing still uses the original permission-checked 10 MiB API. For large-file editing use the external desktop editor; embedded ONLYOFFICE remains unverified. Root configuration is a trust boundary; do not configure your entire home directory. CLI clients may expose app-only tools; the configured root restricts access even then. All CI and real-host acceptance must be checked separately.

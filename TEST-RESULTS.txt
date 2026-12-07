@@ -1,1 +1,1 @@
-RC3 CI pending. RC2 core, render, browser all passed (run 47530101515).
+RC5 candidate: CI pending. RC4 core, render and browser passed (47781457724).

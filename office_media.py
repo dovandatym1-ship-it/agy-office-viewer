@@ -1,9 +1,9 @@
 """Bounded package-local PNG/JPEG images; no network, SVG or external files."""
 import posixpath, struct
 from pathlib import PurePosixPath
-MAX_IMAGE=384*1024
-MAX_PIXELS=12_000_000
-MAX_DIM=8192
+MAX_IMAGE=16*1024*1024
+MAX_PIXELS=32_000_000
+MAX_DIM=12000
 
 def relationships(z,part,read_xml,require):
     p=PurePosixPath(part); rel=str(p.parent/'_rels'/(p.name+'.rels'))
@@ -46,7 +46,11 @@ def read(z,path,require):
     require(0<w<=MAX_DIM and 0<h<=MAX_DIM and w*h<=MAX_PIXELS,'Image exceeds pixel limit')
     return mime,w,h,data
 
-def available(z,path):
-    if not path or path not in z.namelist() or z.getinfo(path).file_size>MAX_IMAGE:return False
-    meta=dimensions(z.read(path))
-    return bool(meta and 0<meta[1]<=MAX_DIM and 0<meta[2]<=MAX_DIM and meta[1]*meta[2]<=MAX_PIXELS)
+def metadata(z,path):
+    if not path or path not in z.namelist() or z.getinfo(path).file_size>MAX_IMAGE:return None
+    # Read only a bounded header for layout discovery. Full validation on asset request.
+    with z.open(path) as stream:meta=dimensions(stream.read(min(z.getinfo(path).file_size,1024*1024)))
+    if not meta or not (0<meta[1]<=MAX_DIM and 0<meta[2]<=MAX_DIM and meta[1]*meta[2]<=MAX_PIXELS):return None
+    return {'mime':meta[0],'width':meta[1],'height':meta[2],'size':z.getinfo(path).file_size}
+
+def available(z,path):return metadata(z,path) is not None

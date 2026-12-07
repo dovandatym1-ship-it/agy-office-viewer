@@ -30,5 +30,6 @@ class RichTests(unittest.TestCase):
         raw=archive({'ppt/presentation.xml':f'<p:presentation xmlns:p="{P}" xmlns:r="{R}"><p:sldIdLst><p:sldId r:id="s"/></p:sldIdLst><p:sldSz cx="1000000" cy="500000"/></p:presentation>','ppt/_rels/presentation.xml.rels':f'<Relationships><Relationship Id="s" Type="{R}/slide" Target="slides/slide1.xml"/></Relationships>','ppt/slides/slide1.xml':f'<p:sld xmlns:p="{P}" xmlns:a="{A}" xmlns:r="{R}"><p:cSld><p:spTree><p:pic><p:blipFill><a:blip r:embed="im"/></p:blipFill><p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="500000" cy="250000"/></a:xfrm></p:spPr></p:pic></p:spTree></p:cSld></p:sld>','ppt/slides/_rels/slide1.xml.rels':f'<Relationships><Relationship Id="im" Type="{R}/image" Target="../media/p.png"/></Relationships>','ppt/media/p.png':png()})
         k=self.upload('a.pptx',raw);item=self.s.native(k,0,0)['scene']['items'][0];self.assertEqual(item['w'],.5);self.assertEqual(self.s.asset(k,item['asset'])['width'],1)
     def test_budget(self):
-        for i in range(4):self.s.begin(f'{i}.txt',MAX_FILE)
+        for i in range(2):self.s.begin(f'{i}.txt',MAX_FILE)
+        self.s.begin('remaining.txt',12*1024*1024)
         with self.assertRaises(ViewerError):self.s.begin('extra.txt',1)

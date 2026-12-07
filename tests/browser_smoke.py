@@ -33,8 +33,9 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     f.locator('#picker').set_input_files({'name':'native.docx','mimeType':'application/vnd.openxmlformats-officedocument.wordprocessingml.document','buffer':raw})
     word=f.locator('.native-doc span').filter(has_text='Native test phrase');word.wait_for()
     assert word.evaluate('(e)=>getComputedStyle(e).fontWeight')=='700'
-    f.get_by_role('button',name='Load embedded image').click()
     img=f.locator('.native-doc img');img.wait_for();assert img.evaluate('(e)=>e.src.startsWith("data:image/png;base64,")')
+    f.get_by_role('button',name='View image').click();f.locator('dialog[open] img').wait_for();f.locator('dialog').get_by_role('button',name='Close',exact=True).click()
+    f.get_by_role('button',name='Ask AI about image').click();f.locator('#status').filter(has_text='Image sent to host').wait_for();assert messages[-1]['content'][1]['type']=='image'
     f.get_by_role('textbox',name='Find in document').fill('test phrase')
     f.get_by_role('button',name='Find',exact=True).click()
     f.locator('#results button').filter(has_text='Native test phrase').click()

@@ -22,3 +22,5 @@ Advanced Office fidelity, PDF without Poppler, editing and background refresh ar
 CI includes a mock host editing smoke test; real host write and crash/concurrency behavior remain separate acceptance gates.
 
 RC4: real host scroll, native inline edit, duplicate paragraph targeting, mixed-style read-only, table cells, save conflict, tab closure/draft handling and protected packages must be accepted before stable release.
+
+RC5: real host large picker and configured workspace snapshot, image CSP and image attachment support, viewport memory, 250 MiB file limits, invalid ZIP and symlink rejection, image-heavy DOCX review. Large workspace snapshots remain read-only. ONLYOFFICE integration still pending.

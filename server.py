@@ -8,15 +8,16 @@ import sheet_index as sindex
 import sheet_styles as styles
 import office_edit as edit
 import word_inline
+import workspace_bridge
 from xml.parsers.expat import ExpatError
 
 ROOT = Path(__file__).resolve().parent
 URI = 'ui://agy-office-viewer/viewer.html'
 EXTS = ['.docx','.xlsx','.pptx','.doc','.xls','.ppt','.odt','.ods','.odp','.csv','.pdf','.txt','.md']
-MAX_FILE = 50*1024*1024
+MAX_FILE = 250*1024*1024
 MAX_CHUNK = 192*1024
 MAX_DOCS = 8
-MAX_SESSION_INPUT = 200*1024*1024
+MAX_SESSION_INPUT = 512*1024*1024
 TTL = 3600
 NS = {'s':'http://schemas.openxmlformats.org/spreadsheetml/2006/main','r':'http://schemas.openxmlformats.org/officeDocument/2006/relationships','p':'http://schemas.openxmlformats.org/package/2006/relationships'}
 
@@ -33,7 +34,7 @@ def safe_zip(path):
     z = zipfile.ZipFile(path)
     try:
         infos = z.infolist()
-        require(len(infos)<=10000 and sum(x.file_size for x in infos)<=128*1024*1024, 'Archive exceeds expansion limit')
+        require(len(infos)<=20000 and sum(x.file_size for x in infos)<=512*1024*1024, 'Archive exceeds expansion limit')
         require(all(x.file_size <= 32*1024*1024 and not x.flag_bits & 1 for x in infos), 'Unsupported encrypted or oversized archive member')
         require(len({x.filename for x in infos}) == len(infos), 'Duplicate archive entries')
         return z
@@ -143,7 +144,7 @@ def run(args, timeout=90):
     return result.stdout
 
 class Store:
-    def __init__(self,root): self.root=Path(root); self.docs={}
+    def __init__(self,root): self.root=Path(root); self.docs={}; self.workspace=os.environ.get('AGY_OFFICE_WORKSPACE')
     def clean(self):
         for key,d in list(self.docs.items()):
             if time.monotonic()-d['at']>TTL: self.close(key)
@@ -212,6 +213,12 @@ class Store:
         require(len(assets)<=2048,'Too many image references in this document')
         d['allowed_assets']=assets
         return result
+    def limits(self):
+        return {'maxFile':MAX_FILE,'maxSession':MAX_SESSION_INPUT,'maxImage':media.MAX_IMAGE,'workspaceEnabled':bool(self.workspace),'hostFileLimit':edit.MAX_HOST}
+
+    def open_workspace(self,relative):
+        return workspace_bridge.snapshot(self.workspace,relative,self,require)
+
     def word_flow(self,key,start):
         d=self.get(key);require(d['ext']=='.docx','Word flow requires DOCX')
         integer(start,0,native.MAX_BLOCKS)
@@ -228,6 +235,10 @@ class Store:
         assets=set(d.get('allowed_assets',()))
         for b in items:
             if b.get('asset'):assets.add(b['asset'])
+            for row in b.get('cellImages',[]):
+                for images in row:
+                    for item in images:
+                        if item.get('asset'):assets.add(item['asset'])
         require(len(assets)<=2048,'Too many image references');d['allowed_assets']=assets
         return {'blocks':items,'next':end if end<len(blocks) else None,'total':len(blocks),'writable':d['word_writable']}
 
@@ -266,11 +277,41 @@ class Store:
         if candidate and candidate[0]==token:d.pop('edit_candidate',None)
         return {'discarded':True}
 
+    def image_info(self,key,path):
+        d=self.get(key);require(isinstance(path,str) and path in d.get('allowed_assets',()),'Image has not been referenced by a preview')
+        with safe_zip(d['path']) as z:
+            mime,w,h,data=media.read(z,path,require)
+        # Cache only one compressed raster per document; each request stays below the MCP result budget.
+        d['image_cache']=(path,mime,w,h,data)
+        return {'mime':mime,'width':w,'height':h,'size':len(data)}
+
+    def image_chunk(self,key,path,offset):
+        d=self.get(key);require(isinstance(path,str) and path in d.get('allowed_assets',()),'Image has not been referenced by a preview')
+        cache=d.get('image_cache')
+        if not cache or cache[0]!=path:
+            self.image_info(key,path);cache=d['image_cache']
+        data=cache[4];integer(offset,0,len(data)-1)
+        chunk=data[offset:offset+MAX_CHUNK]
+        return {'data':base64.b64encode(chunk).decode(),'offset':offset+len(chunk)}
+
+    def word_find(self,key,query):
+        d=self.get(key);require(d['ext']=='.docx','Not a Word document')
+        require(isinstance(query,str) and 0<len(query.strip())<=200,'Invalid search')
+        if 'word_flow' not in d:self.word_flow(key,0)
+        results=[]
+        for i,b in enumerate(d['word_flow']):
+            value='\n'.join('\t'.join(row) for row in b['rows']) if b['kind']=='table' else b.get('text',b.get('alt',''))
+            pos=value.casefold().find(query.strip().casefold())
+            if pos>=0:results.append({'offset':i,'excerpt':value[max(0,pos-40):pos+120]})
+            if len(results)>=40:break
+        return {'hits':results}
+
     def asset(self,key,path):
         d=self.get(key)
         require(isinstance(path,str) and path in d.get('allowed_assets',()),'Image has not been referenced by a preview')
         with safe_zip(d['path']) as z:
             mime,w,h,data=media.read(z,path,require)
+        require(len(data)<=384*1024,'Large image: use image_info and image_chunk')
         return {'mime':mime,'width':w,'height':h,'data':base64.b64encode(data).decode()}
 
     def native_find(self,key,query,start):
@@ -365,6 +406,7 @@ APP={'ui':{'visibility':['app']}}
 def ui_meta(entries): return {'ui':{'resourceUri':URI},'com.google.antigravity/ui':{'entrypoints':entries}}
 TOOLS=[tool('open_office','Open local Office Viewer. The user chooses a document.',meta=ui_meta([{'type':'aux_pane','title':'Office Viewer'},{'type':'global','title':'Office Viewer'}])),tool('view_file','Open a host-selected Office file.',{'file':{'type':'object','properties':{'name':S,'resourceUri':S},'required':['name','resourceUri']}},['file'],ui_meta([{'type':'file','title':'Office Viewer','extensions':[e for e in EXTS if e not in ['.pdf','.txt','.md']]}]))]
 SPECS={
+'limits':({},[]), 'open_workspace':({'relative':S},['relative']), 'image_info':({'key':S,'path':S},['key','path']), 'image_chunk':({'key':S,'path':S,'offset':I},['key','path','offset']), 'word_find':({'key':S,'query':S},['key','query']),
 'word_flow':({'key':S,'start':I},['key','start']), 'prepare_word_edits':({'key':S,'revision':S,'changes':{'type':'array','minItems':1,'maxItems':100,'items':{'type':'object','properties':{'id':S,'before':S,'after':S},'required':['id','before','after'],'additionalProperties':False}}},['key','revision','changes']), 'prepare_edit':({'key':S,'index':I,'before':S,'after':S,'revision':S},['key','index','before','after','revision']), 'edit_chunk':({'key':S,'token':S,'offset':I},['key','token','offset']), 'discard_edit':({'key':S,'token':S},['key','token']), 'asset':({'key':S,'path':S},['key','path']), 'native_find':({'key':S,'query':S,'start':I},['key','query','start']), 'native':({'key':S,'index':I,'start':I},['key','index','start']), 'begin':({'name':S,'size':I},['name','size']), 'chunk':({'key':S,'offset':I,'data':S},['key','offset','data']), 'finish':({'key':S},['key']), 'close':({'key':S},['key']), 'info':({'key':S,'convert':B},['key']), 'page':({'key':S,'page':I},['key','page']), 'search':({'key':S,'query':S,'start':I},['key','query','start']), 'sheet':({'key':S,'index':I,'start':I,'count':I,'first':I,'width':I},['key','index','start','count','first','width']), 'text':({'key':S},['key'])}
 for name,(props,required) in SPECS.items(): TOOLS.append(tool(name,'Local viewer helper: '+name,props,required,APP))
 
@@ -376,7 +418,7 @@ def call(store,name,args):
 
 def dispatch(store,method,params):
     if method=='initialize':
-        version=params.get('protocolVersion','2025-11-25'); return {'protocolVersion':version if version in ['2024-11-05','2025-03-26','2025-06-18','2025-11-25'] else '2025-11-25','capabilities':{'tools':{},'resources':{}},'serverInfo':{'name':'agy-office-viewer','version':'1.0.0-rc.4'}}
+        version=params.get('protocolVersion','2025-11-25'); return {'protocolVersion':version if version in ['2024-11-05','2025-03-26','2025-06-18','2025-11-25'] else '2025-11-25','capabilities':{'tools':{},'resources':{}},'serverInfo':{'name':'agy-office-viewer','version':'1.0.0-rc.5'}}
     if method=='ping': return {}
     if method=='tools/list': return {'tools':TOOLS}
     if method=='resources/list': return {'resources':[{'uri':URI,'name':'Office Viewer','mimeType':'text/html;profile=mcp-app'}]}

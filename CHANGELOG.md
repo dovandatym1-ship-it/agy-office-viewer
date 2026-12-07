@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.0-rc.5
+- Opt-in scoped read-only workspace snapshot backend, no symlinks, no raw path writes.
+- Raise picker/backend input to 250 MiB/file and 512 MiB/session; retain native host 10 MiB cap.
+- Chunked raster transport, automatic viewport loading, Word image order/table cells, zoom and consent-based image message.
+- Search exact flow offsets; tests for workspace isolation and large image chunk parity.
+
 ## 1.0.0-rc.4
 - Continuous DOCX scrolling with bounded progressive batches and search navigation.
 - Inline edits for uniform-style paragraphs and simple table cells, staged multi-change save, stale-source checks and explicit discard.

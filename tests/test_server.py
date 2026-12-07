@@ -22,7 +22,7 @@ class ViewerTests(unittest.TestCase):
         with self.assertRaises(ViewerError): self.store.chunk(key,3,'YQ==')
     def test_unsupported(self):
         with self.assertRaises(ViewerError): self.store.begin('bad.exe',10)
-        with self.assertRaises(ViewerError): self.store.begin('test.txt',60*1024*1024)
+        with self.assertRaises(ViewerError): self.store.begin('test.txt',251*1024*1024)
     def test_xlsx(self):
         import io
         b=io.BytesIO(); ns='http://schemas.openxmlformats.org/spreadsheetml/2006/main'; rel='http://schemas.openxmlformats.org/officeDocument/2006/relationships'

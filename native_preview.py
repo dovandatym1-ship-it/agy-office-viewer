@@ -68,6 +68,31 @@ def word_runs(paragraph):
         runs.append({'text':text,**style})
     return runs if any(len(r)>1 for r in runs) and ''.join(r['text'] for r in runs)==words(paragraph,W) else None
 
+WP='http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing'
+VML='urn:schemas-microsoft-com:vml'
+
+def word_images(node,z,rels,checked):
+    for drawing in node.iter():
+        if drawing.tag not in (tag(W,'drawing'),tag(W,'pict')):continue
+        prop=next(drawing.iter(tag(WP,'docPr')),None)
+        extent=next(drawing.iter(tag(WP,'extent')),None)
+        alt=(prop.get('descr') or prop.get('title') or prop.get('name') or '')[:300] if prop is not None else ''
+        for image in drawing.iter():
+            if image.tag==tag(A,'blip'):rid=image.get(tag(R,'embed'))
+            elif image.tag==tag(VML,'imagedata'):rid=image.get(tag(R,'id'))
+            else:continue
+            path=rels.get(rid)
+            if path not in checked:checked[path]=media.metadata(z,path)
+            if not checked[path]:
+                yield {'kind':'paragraph','text':'[Image unavailable: unsupported, external or exceeds limit]'};continue
+            item={'kind':'image','asset':path,'alt':alt,**checked[path]}
+            if extent is not None:
+                try:
+                    cx,cy=int(extent.get('cx')),int(extent.get('cy'))
+                    if 0<cx<=30000000 and 0<cy<=30000000:item['displayWidth']=round(cx/9525);item['displayHeight']=round(cy/9525)
+                except (ValueError,TypeError):pass
+            yield item
+
 def word_blocks(z,read_xml,require,flow=False):
     root=bounded_xml(z,'word/document.xml',read_xml,require)
     body=root.find(tag(W,'body')); require(body is not None,'Missing document body')
@@ -77,6 +102,19 @@ def word_blocks(z,read_xml,require,flow=False):
         edits={id(v['paragraph']):{'id':k,'before':v['text']} for k,v in inline.targets(root).items()}
     for child in body:
         if child.tag==tag(W,'p'):
+            if flow and any(e.tag in (tag(W,'drawing'),tag(W,'pict')) for e in child.iter()):
+                # Preserve text/image order at run-child boundaries. Mixed image paragraphs are read-only.
+                for run in child.iter(tag(W,'r')):
+                    for item in run:
+                        if item.tag in (tag(W,'drawing'),tag(W,'pict')):
+                            blocks.extend(word_images(item,z,rels,checked))
+                        elif item.tag==tag(W,'t') and (item.text or '').strip():
+                            text=item.text[:2000];block={'kind':'paragraph','text':text}
+                            runs=word_runs(run)
+                            if runs and ''.join(x['text'] for x in runs)==text:block['runs']=runs
+                            blocks.append(block)
+                    require(len(blocks)<=MAX_BLOCKS,'Document exceeds quick-preview block limit')
+                continue
             style=child.find('./'+tag(W,'pPr')+'/'+tag(W,'pStyle'))
             style=style.get(tag(W,'val'),'') if style is not None else ''
             text=words(child,W)
@@ -89,21 +127,23 @@ def word_blocks(z,read_xml,require,flow=False):
                 blocks.append(block)
             for blip in child.iter(tag(A,'blip')):
                 path=rels.get(blip.get(tag(R,'embed')))
-                if path not in checked: checked[path]=media.available(z,path)
-                blocks.append({'kind':'image','asset':path} if checked[path] else {'kind':'paragraph','text':'[Image omitted in quick preview]'})
+                if path not in checked: checked[path]=media.metadata(z,path)
+                blocks.append({'kind':'image','asset':path,**checked[path]} if checked[path] else {'kind':'paragraph','text':'[Image omitted in quick preview]'})
                 require(len(blocks)<=MAX_BLOCKS,'Document exceeds quick-preview block limit')
         elif child.tag==tag(W,'tbl'):
             tables=cell_rows(child,W,require)
             if flow:
-                cell_edits=[]
+                cell_edits=[]; cell_images=[]
                 for row in child.findall(tag(W,'tr')):
-                    cells=[]
+                    cells=[]; images=[]
                     for cell in row.findall(tag(W,'tc')):
                         ps=cell.findall(tag(W,'p'));candidate=edits.get(id(ps[0])) if len(ps)==1 else None
                         if candidate and candidate['before']==words(cell,W,240):cells.append(candidate)
                         else:cells.append(None)
-                    cell_edits.append(cells)
-                for i,b in enumerate(tables):b['cellEdits']=cell_edits[i*6:i*6+6]
+                        images.append(list(word_images(cell,z,rels,checked)))
+                    cell_edits.append(cells);cell_images.append(images)
+                for i,b in enumerate(tables):
+                    b['cellEdits']=cell_edits[i*6:i*6+6];b['cellImages']=cell_images[i*6:i*6+6]
             blocks.extend(tables)
         require(len(blocks)<=MAX_BLOCKS,'Document exceeds quick-preview block limit')
     return bounded_blocks(blocks,require)

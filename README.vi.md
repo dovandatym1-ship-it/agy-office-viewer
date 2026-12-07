@@ -1,4 +1,4 @@
-# AGY Office Viewer 1.0.0-rc.4
+# AGY Office Viewer 1.0.0-rc.5
 
 Plugin đọc tài liệu Office cục bộ cho Antigravity App 2.34 trở lên, độc lập BYOM. Cài trên Mac (LibreOffice/Poppler tùy chọn cho chế độ bố cục trang):
 
@@ -27,3 +27,5 @@ RC4: cuộn liên tục DOCX, tự tải nhóm 24 block; tìm và nhảy đến 
 
 ### Tận dụng ONLYOFFICE có sẵn (nghiên cứu)
 Chạy `python3 scripts/onlyoffice-doctor.py` để kiểm tra thành phần cài trên Mac. Xem `ONLYOFFICE-INTEGRATION.md`. Chưa nhúng editor, không cài hoặc khởi động dịch vụ tự động.
+
+RC5: ảnh DOCX tự tải khi cuộn, ảnh trong ô bảng, đúng thứ tự text/ảnh trong đoạn có drawing, zoom và gửi ảnh cho AI khi đồng ý (host cần hỗ trợ). PNG/JPEG tối đa 16 MiB, 32 megapixel; file picker/backend 250 MiB/file, tổng 512 MiB/phiên. Native host vẫn 10 MiB đọc/ghi. Đặt biến môi trường MCP `AGY_OFFICE_WORKSPACE` thành thư mục dự án tuyệt đối để mở snapshot chỉ đọc theo đường dẫn tương đối; mặc định tắt, không theo symlink. Không ghi trực tiếp file lớn. Chưa nghiệm thu trên Antigravity thật.
