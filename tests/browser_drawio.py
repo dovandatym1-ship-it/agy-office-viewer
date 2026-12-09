@@ -1,7 +1,7 @@
 """Mock the official embed protocol and Antigravity write API; not real engine certification."""
 import base64, os, tempfile, sys
 from pathlib import Path
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, expect
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from server import Store, dispatch, URI as APP_URI
 from test_drawio import MODEL
@@ -44,7 +44,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         f.get_by_role('status').filter(has_text='Official engine').wait_for()
         return e
     e=open_editor()
-    assert 'Tiếp nhận' in e.locator('textarea').input_value()
+    expect(e.locator('textarea')).to_have_value(MODEL)
     new=MODEL.replace('Tiếp nhận','Updated')
     e.locator('textarea').fill(new);e.get_by_role('button',name='Save',exact=True).click()
     f.locator('#status').filter(has_text='Saved and verified Draw.io file').wait_for()
