@@ -26,3 +26,12 @@ The embed protocol accepts messages only from the exact local origin and active 
 
 ### Release acceptance
 Verify in actual Antigravity on macOS: local frame CSP, init/load/save roundtrip, multi-page BPMN, swimlanes, ERD, imported stencils, Vietnamese labels/fonts, undo/redo, layer/page operations, external asset behavior, permission denial, stale file rejection, save-as collision, malformed candidate, large files, and offline fallback. Compare with the same official engine/version and fonts; no claim of pixel-perfect rendering on every document. The official engine is external and not bundled. Do not mark stable until these checks pass.
+
+### Lightweight macOS deployment (no Docker)
+The official draw.io repository ships prebuilt browser assets in `src/main/webapp`. For local diagram editing the server-side Java integrations are optional. Check out a reviewed release tag or commit of https://github.com/jgraph/drawio, then serve only the official webapp directory on loopback:
+
+    python3 -m http.server 8787 --bind 127.0.0.1 --directory /absolute/path/to/drawio/src/main/webapp
+
+Do not point the server at your home or project directory. Leave the terminal running while using the official editor; stop with Ctrl-C. No Docker, Java, or Node required for static hosting. Verify local engine initialization and save roundtrip in Antigravity before relying on this mode. Cloud integrations and server-dependent exports are not part of this static deployment. See https://github.com/jgraph/drawio/wiki/Getting-Started and https://github.com/jgraph/drawio/wiki/Self-Hosting.
+
+When a native file changes during editing, choose **Save new copy** in the editor overlay if a scoped workspace is configured, then click the official editor's Save button again; the original remains unchanged.
