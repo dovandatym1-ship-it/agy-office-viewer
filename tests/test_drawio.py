@@ -31,3 +31,37 @@ class DrawioTests(unittest.TestCase):
         from server import TOOLS
         entry=next(x for x in TOOLS if x['name']=='view_file')['_meta']['com.google.antigravity/ui']['entrypoints'][0]
         self.assertIn('.drawio',entry['extensions']);self.assertIn('.dio',entry['extensions']);self.assertNotIn('.xml',entry['extensions'])
+
+    def test_editor_snapshot_validation_and_copy(self):
+        import hashlib
+        with tempfile.TemporaryDirectory() as tmp:
+            s=Store(tmp);out=Path(tmp)/'out';out.mkdir();s.workspace=str(out)
+            def add(raw):
+                k=s.begin('test.drawio',len(raw))['id']
+                s.chunk(k,0,base64.b64encode(raw).decode());s.finish(k)
+                return k
+            raw=MODEL.encode();edited=MODEL.replace('Tiếp nhận','Updated').encode()
+            k=add(raw);c=add(edited)
+            part=s.diagram_source(k,0)
+            self.assertEqual(base64.b64decode(part['data']),raw)
+            revision=s.diagram_validate(k)['revision']
+            self.assertEqual(revision,hashlib.sha256(raw).hexdigest())
+            with self.assertRaises(ViewerError):s.diagram_copy(k,c,'stale','new.drawio')
+            s.diagram_copy(k,c,revision,'new.drawio')
+            self.assertEqual((out/'new.drawio').read_bytes(),edited)
+            self.assertEqual(s.get(k)['path'].read_bytes(),raw)
+            with self.assertRaises(FileExistsError):s.diagram_copy(k,c,revision,'new.drawio')
+            bad=add(b'<mxGraphModel/>')
+            with self.assertRaises(ViewerError):s.diagram_validate(bad)
+
+    def test_editor_csp_is_opt_in(self):
+        from unittest.mock import patch
+        from server import dispatch,URI
+        with tempfile.TemporaryDirectory() as tmp:
+            s=Store(tmp)
+            with patch.dict('os.environ',{'AGY_DRAWIO_LOCAL':'0'}):
+                self.assertIsNone(s.limits()['drawioOrigin'])
+                self.assertEqual(dispatch(s,'resources/read',{'uri':URI})['contents'][0]['_meta'],{})
+            with patch.dict('os.environ',{'AGY_DRAWIO_LOCAL':'1'}):
+                self.assertEqual(s.limits()['drawioOrigin'],'http://localhost:8787')
+                self.assertEqual(dispatch(s,'resources/read',{'uri':URI})['contents'][0]['_meta']['ui']['csp']['frameDomains'],['http://localhost:8787'])
