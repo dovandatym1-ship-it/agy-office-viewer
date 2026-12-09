@@ -1,4 +1,4 @@
-# AGY Office HTML Studio 1.0.0-rc.3
+# AGY Office HTML Studio 1.0.0-rc.4
 
 Independent Antigravity plugin derived from Office Bridge RC5, with a separate plugin ID and MCP server. Do not enable both file handlers at once until host behavior is verified.
 
@@ -31,3 +31,6 @@ Use Antigravity App v2.34.0 or later. Disable competing Office file handlers: Go
 
 ## draw.io / diagrams.net (RC3)
 Click .drawio or .dio files to open the same native viewer; picker and scoped workspace also work. Read-only offline semantic SVG rendering, multiple pages, zoom/fit, select and find labels, consent-based Ask selection, source refresh. Supports plain mxGraphModel, mxfile with XML or raw-DEFLATE/base64 pages, nested groups, visible layers, basic shapes/swimlanes and explicit connector waypoints. No generic XML handler. No external assets, source HTML, scripts or links executed. Some stencil shapes, exact routing, text wrapping, images, rotations and advanced styles are approximated or omitted. Limits: native host 10 MiB, backend/picker draw.io 32 MiB, 100 pages, 8 MiB decoded compressed page, 3000 cells/page, 650 kB scene response. Not a full diagrams.net renderer/editor; source never rewritten. Official full-fidelity renderer or Desktop CLI remains optional research; see DRAWIO.md.
+
+## Official Draw.io editor (RC4, opt-in)
+Set `AGY_DRAWIO_LOCAL=1` in the MCP server environment, run a trusted local self-hosted diagrams.net instance at `http://localhost:8787`, restart MCP, and click **Open official Draw.io**. It uses the official editor via its JSON embed protocol instead of approximating shapes. The offline quick preview remains available without the engine. Native host write requires permission and SHA-256 conflict/readback checks (10 MiB); workspace users can save a new `.drawio` or `.dio` copy without overwriting the original (32 MiB). See [DRAWIO.md](DRAWIO.md) for installation and acceptance gates. Full fidelity depends on engine version, fonts, external resources and host iframe support; actual Antigravity and engine integration must be tested before stable release.
