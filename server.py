@@ -15,6 +15,9 @@ from xml.parsers.expat import ExpatError
 
 ROOT = Path(__file__).resolve().parent
 URI = 'ui://agy-office-html-studio/viewer.html'
+DRAWIO_ORIGIN = 'http://localhost:8787'
+def drawio_enabled(): return os.environ.get('AGY_DRAWIO_LOCAL') == '1'
+def drawio_resource_meta(): return {'ui':{'csp':{'frameDomains':[DRAWIO_ORIGIN]}}} if drawio_enabled() else {}
 EXTS = ['.docx','.xlsx','.pptx','.doc','.xls','.ppt','.odt','.ods','.odp','.csv','.pdf','.txt','.md','.drawio','.dio']
 MAX_FILE = 250*1024*1024
 MAX_CHUNK = 192*1024
@@ -193,6 +196,32 @@ class Store:
         pages=diagram.pages(d['path'],require);integer(index,0,len(pages)-1)
         return diagram.scene(diagram.decode(pages[index][1],require),require)
 
+    def diagram_source(self,key,offset):
+        d=self.get(key);require(d['ext'] in ('.drawio','.dio'),'Not a draw.io file')
+        integer(offset,0,d['size']-1)
+        with d['path'].open('rb') as f:
+            f.seek(offset);raw=f.read(MAX_CHUNK)
+        return {'data':base64.b64encode(raw).decode(),'offset':offset+len(raw),'size':d['size']}
+
+    def diagram_validate(self,key):
+        d=self.get(key);require(d['ext'] in ('.drawio','.dio'),'Not a draw.io file')
+        pages=diagram.pages(d['path'],require)
+        total=0
+        for _,page in pages:
+            model=diagram.decode(page,require)
+            require(model.find('root') is not None,'Missing graph root')
+            total+=sum(1 for _ in model.iter())
+            require(total<=400000,'Diagram complexity exceeds editor safety budget')
+        return {'revision':html_studio.digest(d['path']),'pages':len(pages),'size':d['size']}
+
+    def diagram_copy(self,key,candidate,revision,name):
+        d=self.get(key);c=self.get(candidate)
+        require(self.workspace and key!=candidate and d['ext'] in ('.drawio','.dio') and c['ext']==d['ext'],'Invalid diagram copy or workspace disabled')
+        require(revision==html_studio.digest(d['path']),'Snapshot revision mismatch')
+        require(isinstance(name,str) and name.lower().endswith(d['ext']),'Output extension must match source')
+        validated=self.diagram_validate(candidate)
+        return {'name':workspace_bridge.publish(self.workspace,name,c['path'],require),'revision':validated['revision']}
+
     def native(self,key,index,start):
         d=self.get(key); require(d['ext'] in ['.docx','.pptx'],'No quick preview for this format')
         integer(index,0,499); integer(start,0,native.MAX_BLOCKS)
@@ -224,7 +253,7 @@ class Store:
         d['allowed_assets']=assets
         return result
     def limits(self):
-        return {'maxFile':MAX_FILE,'uploadChunk':MAX_UPLOAD_CHUNK,'maxSession':MAX_SESSION_INPUT,'maxImage':media.MAX_IMAGE,'workspaceEnabled':bool(self.workspace),'hostFileLimit':edit.MAX_HOST}
+        return {'maxFile':MAX_FILE,'uploadChunk':MAX_UPLOAD_CHUNK,'maxSession':MAX_SESSION_INPUT,'maxImage':media.MAX_IMAGE,'workspaceEnabled':bool(self.workspace),'hostFileLimit':edit.MAX_HOST,'drawioOrigin':DRAWIO_ORIGIN if drawio_enabled() else None,'drawioLimit':diagram.MAX_FILE}
 
     def open_workspace(self,relative):
         return workspace_bridge.snapshot(self.workspace,relative,self,require)
@@ -451,7 +480,7 @@ class Store:
 S={'type':'string'}; I={'type':'integer'}; B={'type':'boolean'}
 def tool(name,desc,props=None,required=(),meta=None):
     t={'name':name,'description':desc,'inputSchema':{'type':'object','properties':props or {},'required':list(required),'additionalProperties':False},'annotations':{'readOnlyHint':True,'openWorldHint':False}}
-    if name in ('save_word_copy','export_html'):t['annotations']['readOnlyHint']=False;t['annotations']['destructiveHint']=False
+    if name in ('save_word_copy','export_html','diagram_copy'):t['annotations']['readOnlyHint']=False;t['annotations']['destructiveHint']=False
     if meta: t['_meta']=meta
     return t
 APP={'ui':{'visibility':['app']}}
@@ -459,6 +488,7 @@ def ui_meta(entries): return {'ui':{'resourceUri':URI},'com.google.antigravity/u
 TOOLS=[tool('open_office','Open Office HTML Studio. Optionally preview an explicitly requested relative Office path inside the configured workspace; otherwise the user chooses a file.',{'relative':S},meta=ui_meta([{'type':'aux_pane','title':'Office HTML Studio'},{'type':'global','title':'Office HTML Studio'}])),tool('view_file','Open a host-selected Office file.',{'file':{'type':'object','properties':{'name':S,'resourceUri':S},'required':['name','resourceUri']}},['file'],ui_meta([{'type':'file','title':'Office HTML Studio','extensions':[e for e in EXTS if e not in ['.pdf','.txt','.md']]}]))]
 SPECS={
 'diagram_page':({'key':S,'index':I},['key','index']),
+ 'diagram_source':({'key':S,'offset':I},['key','offset']), 'diagram_validate':({'key':S},['key']), 'diagram_copy':({'key':S,'candidate':S,'revision':S,'name':S},['key','candidate','revision','name']),
 'save_word_copy':({'key':S,'revision':S,'changes':{'type':'array','maxItems':100},'name':S},['key','revision','changes','name']), 'export_html':({'key':S,'name':S},['key','name']), 'html_changes':({'key':S,'html':S},['key','html']), 'limits':({},[]), 'open_workspace':({'relative':S},['relative']), 'image_info':({'key':S,'path':S},['key','path']), 'image_chunk':({'key':S,'path':S,'offset':I},['key','path','offset']), 'word_find':({'key':S,'query':S},['key','query']),
 'word_flow':({'key':S,'start':I},['key','start']), 'prepare_word_edits':({'key':S,'revision':S,'changes':{'type':'array','minItems':1,'maxItems':100,'items':{'type':'object','properties':{'id':S,'before':S,'after':S},'required':['id','before','after'],'additionalProperties':False}}},['key','revision','changes']), 'prepare_edit':({'key':S,'index':I,'before':S,'after':S,'revision':S},['key','index','before','after','revision']), 'edit_chunk':({'key':S,'token':S,'offset':I},['key','token','offset']), 'discard_edit':({'key':S,'token':S},['key','token']), 'asset':({'key':S,'path':S},['key','path']), 'native_find':({'key':S,'query':S,'start':I},['key','query','start']), 'native':({'key':S,'index':I,'start':I},['key','index','start']), 'begin':({'name':S,'size':I},['name','size']), 'chunk':({'key':S,'offset':I,'data':S},['key','offset','data']), 'finish':({'key':S},['key']), 'close':({'key':S},['key']), 'info':({'key':S,'convert':B},['key']), 'page':({'key':S,'page':I},['key','page']), 'search':({'key':S,'query':S,'start':I},['key','query','start']), 'sheet':({'key':S,'index':I,'start':I,'count':I,'first':I,'width':I},['key','index','start','count','first','width']), 'text':({'key':S},['key'])}
 for name,(props,required) in SPECS.items(): TOOLS.append(tool(name,'Local viewer helper: '+name,props,required,APP))
@@ -471,13 +501,13 @@ def call(store,name,args):
 
 def dispatch(store,method,params):
     if method=='initialize':
-        version=params.get('protocolVersion','2025-11-25'); return {'protocolVersion':version if version in ['2024-11-05','2025-03-26','2025-06-18','2025-11-25'] else '2025-11-25','capabilities':{'tools':{},'resources':{}},'serverInfo':{'name':'agy-office-html-studio','version':'1.0.0-rc.3'}}
+        version=params.get('protocolVersion','2025-11-25'); return {'protocolVersion':version if version in ['2024-11-05','2025-03-26','2025-06-18','2025-11-25'] else '2025-11-25','capabilities':{'tools':{},'resources':{}},'serverInfo':{'name':'agy-office-html-studio','version':'1.0.0-rc.4'}}
     if method=='ping': return {}
     if method=='tools/list': return {'tools':TOOLS}
-    if method=='resources/list': return {'resources':[{'uri':URI,'name':'Office HTML Studio','mimeType':'text/html;profile=mcp-app'}]}
+    if method=='resources/list': return {'resources':[{'uri':URI,'name':'Office HTML Studio','mimeType':'text/html;profile=mcp-app','_meta':drawio_resource_meta()}]}
     if method=='resources/templates/list': return {'resourceTemplates':[]}
     if method=='resources/read':
-        require(params.get('uri')==URI,'Unknown resource'); return {'contents':[{'uri':URI,'mimeType':'text/html;profile=mcp-app','text':(ROOT/'ui/viewer.html').read_text(encoding='utf-8')}]}
+        require(params.get('uri')==URI,'Unknown resource'); return {'contents':[{'uri':URI,'mimeType':'text/html;profile=mcp-app','text':(ROOT/'ui/viewer.html').read_text(encoding='utf-8'),'_meta':drawio_resource_meta()}]}
     if method=='tools/call':
         try: return call(store,params.get('name'),params.get('arguments',{}))
         except (ViewerError,ValueError,TypeError,KeyError,OSError,zipfile.BadZipFile,ET.ParseError,ExpatError,csv.Error) as e:
