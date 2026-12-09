@@ -31,3 +31,5 @@ jobs:
       - run: python -m playwright install --with-deps chromium
       - run: python tests/browser_smoke.py
       - run: python tests/browser_edit.py
+
+      - run: python tests/browser_drawio.py
