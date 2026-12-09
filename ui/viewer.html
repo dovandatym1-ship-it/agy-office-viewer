@@ -66,7 +66,7 @@ function checkOnFocus(){
   if(diagramSession)return;
   if(!ready||busy||document.visibilityState==='hidden'||Date.now()-lastSourceCheck<15000)return;
   const d=docs.get(active);if(!d?.source?.resourceUri)return;
-  lastSourceCheck=Date.now();queue(async()=>{try{await checkHostChange(d)}catch(e){status('Source check unavailable: '+e.message,true)}})
+  lastSourceCheck=Date.now();queue(async()=>{try{if(!diagramSession)await checkHostChange(d)}catch(e){status('Source check unavailable: '+e.message,true)}})
 }
 window.addEventListener('focus',checkOnFocus);
 document.addEventListener('visibilitychange',checkOnFocus);
@@ -184,9 +184,11 @@ async function stageDiagram(d,xml){
 async function saveDiagram(session,xml){
   const d=session.d;
   if(diagramSession!==session||active!==d.id||session.saving)throw Error('Editor session changed');
-  session.saving=true;session.note.textContent='Validating diagram…';let candidate,keep=false;
+  if(session.destination.value==='none')throw Error('No save destination available');
+  session.saving=true;session.destination.disabled=true;session.note.textContent='Validating diagram…';let candidate,keep=false;
   try{
-    const native=diagramWritable(d);
+    const native=session.destination.value==='original';
+    if(native&&!diagramWritable(d))throw Error('Native write permission unavailable');
     if(!native&&!limits.workspaceEnabled)throw Error('No write permission. Configure a workspace to save a new copy.');
     if(native){
       if(!confirm('Overwrite '+d.name+' with the edited diagram? Back up first; the host does not provide atomic conflict protection.'))return;
@@ -198,7 +200,7 @@ async function saveDiagram(session,xml){
       if(candidate.bytes.length>limits.hostFileLimit)throw Error('Native write exceeds 10 MiB; use workspace copy workflow.');
       const uri=d.source.resourceUri;
       if(!diagramWritable(d)||active!==d.id||diagramSession!==session)throw Error('Write permission changed');
-      if(await digestBytes(await hostBytes(uri))!==d.revision)throw Error('Source changed since opening. Draft retained; close and reload or use workspace copy.');
+      if(await digestBytes(await hostBytes(uri))!==d.revision)throw Error('Source changed since opening. Draft retained; select Save new copy if workspace is configured, or close and reload.');
       if(!diagramWritable(d)||active!==d.id||diagramSession!==session)throw Error('Write permission changed');
       await request('com.google.antigravity/resources/write',{uri,blob:base64(candidate.bytes)});
       if(await digestBytes(await hostBytes(uri))!==candidate.meta.snapshotRevision)throw Error('Write verification failed. Inspect original; do not retry automatically.');
@@ -215,7 +217,7 @@ async function saveDiagram(session,xml){
     }
   }finally{
     if(candidate&&!keep)await call('close',{key:candidate.id}).catch(()=>{});
-    session.saving=false;if(diagramSession===session)session.note.textContent='Editor open · Save to commit changes; Close discards unsaved changes.';
+    session.saving=false;session.destination.disabled=false;if(diagramSession===session)session.note.textContent='Editor open · Save to commit changes; Close discards unsaved changes.';
   }
 }
 async function openDiagramEditor(d){
@@ -228,15 +230,20 @@ async function openDiagramEditor(d){
   const frame=element('iframe');frame.title='Official Draw.io editor';frame.setAttribute('sandbox','allow-scripts allow-same-origin allow-forms');frame.referrerPolicy='no-referrer';Object.assign(frame.style,{border:'0',flex:'1',width:'100%'});
   const close=element('button','Close Draw.io');bar.append(close,note);overlay.append(bar,frame);
   let timer;
-  const session={d,note,saving:false,loaded:false,close(){clearTimeout(timer);window.removeEventListener('message',receive);overlay.remove();if(diagramSession===session)diagramSession=null}};
+  const destination=element('select');destination.setAttribute('aria-label','Diagram save destination');
+  if(diagramWritable(d)){const o=element('option','Save original');o.value='original';destination.append(o)}
+  if(limits.workspaceEnabled){const o=element('option','Save new copy');o.value='copy';destination.append(o)}
+  if(!destination.options.length){const o=element('option','View only');o.value='none';destination.append(o);destination.disabled=true}
+  bar.insertBefore(destination,note);
+  const session={d,note,destination,saving:false,pending:false,loaded:false,close(){clearTimeout(timer);window.removeEventListener('message',receive);overlay.remove();if(diagramSession===session)diagramSession=null}};
   function receive(e){
     if(diagramSession!==session||e.source!==frame.contentWindow||e.origin!==origin||typeof e.data!=='string'||e.data.length>limits.drawioLimit+65536)return;
     let m;try{m=JSON.parse(e.data)}catch{return}
     if(!m||typeof m!=='object')return;
     if(m.event==='init'&&!session.loaded){session.loaded=true;clearTimeout(timer);frame.contentWindow.postMessage(JSON.stringify({action:'load',xml,autosave:0,title:d.name}),origin);note.textContent='Official engine · Save changes explicitly.'}
-    else if(m.event==='save'&&session.loaded&&!session.saving){if(typeof m.xml!=='string')return;queue(async()=>{try{await saveDiagram(session,m.xml)}catch(err){note.textContent=err.message;status(err.message,true)}})}
+    else if(m.event==='save'&&session.loaded&&!session.saving&&!session.pending){if(typeof m.xml!=='string')return;session.pending=true;queue(async()=>{try{await saveDiagram(session,m.xml)}catch(err){note.textContent=err.message;status(err.message,true)}finally{session.pending=false}})}
   }
-  close.onclick=()=>{if(!session.saving&&confirm('Close Draw.io and discard any unsaved changes?'))session.close()};
+  close.onclick=()=>{if(!session.saving&&!session.pending&&confirm('Close Draw.io and discard any unsaved changes?'))session.close()};
   diagramSession=session;window.addEventListener('message',receive);
   frame.src=origin+'/?embed=1&proto=json&offline=1&spin=1&saveAndExit=0&noExitBtn=1&ui=atlas';
   document.body.append(overlay);
