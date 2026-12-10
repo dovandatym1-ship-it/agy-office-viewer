@@ -1,4 +1,4 @@
-# AGY Office HTML Studio 1.0.0-rc.4
+# AGY Office HTML Studio 1.0.0-rc.5
 
 Independent Antigravity plugin derived from Office Bridge RC5, with a separate plugin ID and MCP server. Do not enable both file handlers at once until host behavior is verified.
 
@@ -34,3 +34,6 @@ Click .drawio or .dio files to open the same native viewer; picker and scoped wo
 
 ## Official Draw.io editor (RC4, opt-in)
 Set `AGY_DRAWIO_LOCAL=1` in the MCP server environment, run a trusted local self-hosted diagrams.net instance at `http://localhost:8787`, restart MCP, and click **Open official Draw.io**. It uses the official editor via its JSON embed protocol instead of approximating shapes. The offline quick preview remains available without the engine. Native host write requires permission and SHA-256 conflict/readback checks (10 MiB); workspace users can save a new `.drawio` or `.dio` copy without overwriting the original (32 MiB). See [DRAWIO.md](DRAWIO.md) for installation and acceptance gates. Full fidelity depends on engine version, fonts, external resources and host iframe support; actual Antigravity and engine integration must be tested before stable release.
+
+## RC5 — Studio interface
+Compact desktop shell, format-aware tabs, contextual action hierarchy, responsive toolbar, document canvas and a dedicated light/dark button (including the local editor overlay). Defaults to system preference; explicit preference persists when host localStorage is available, otherwise stays in the active session. Document pages and diagram paper retain source colors; the official editor iframe has its own theme controls. No new runtime dependency. Browser tests cover theme toggling, persistence, narrow header and paper color preservation.
