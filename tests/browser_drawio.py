@@ -51,12 +51,12 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     assert source[0]==new.encode() and len(writes)==1
     e=open_editor()
     e.locator('textarea').fill('<mxGraphModel/>');e.get_by_role('button',name='Save',exact=True).click()
-    f.get_by_role('status').filter(has_text='Missing graph root').wait_for()
+    f.locator('#status').filter(has_text='Missing graph root').wait_for()
     assert len(writes)==1
     external=MODEL.replace('Tiếp nhận','External').encode();source[0]=external
     revised=MODEL.replace('Tiếp nhận','Recovered')
     e.locator('textarea').fill(revised);e.get_by_role('button',name='Save',exact=True).click()
-    f.get_by_role('status').filter(has_text='Source changed since opening').wait_for()
+    f.locator('#status').filter(has_text='Source changed since opening').wait_for()
     assert source[0]==external and len(writes)==1
     f.get_by_label('Diagram save destination').select_option('copy')
     e.get_by_role('button',name='Save',exact=True).click()
